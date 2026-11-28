@@ -51,10 +51,11 @@ These rules bind your replies and any document you write or edit, equally.
 - `src/ui/` — GTK units: `configStore` (tolerant RMW of `config.json` + directory watch),
   `monitorModel` (`Gdk.Display.get_monitors()`), `thumbnailCache` (Glycin decode, Gdk
   fallback), `monitorTile`, `arrangement`, `wallpaperEditor` (Light/Dark toggle +
-  arrangement + pick/write), `colorScheme` (system mode), `gtype` (`freeTypeName`).
+  arrangement + pick/write), `modeToggle` (`newModeToggle`), `colorScheme` (system mode),
+  `gtype` (`freeTypeName`).
 - `src/kit/index.ts` — the kit's public surface (below).
-- `src/mural.ts` — app entry: `Adw.Application` window around one `WallpaperEditor`, the
-  toggle as header title widget.
+- `src/mural.ts` — app entry: `Adw.Application` window around one `WallpaperEditor`
+  (`show_mode_toggle: false`); `newModeToggle(editor)` is the header title widget.
 
 ```sh
 npm ci
@@ -76,14 +77,18 @@ devDeps. Requires the Glycin typelibs (`gi://Gly`, `gi://GlyGtk4`) at runtime.
 
 Exports: everything from `lib/config`, `lib/mode`, `lib/origin`, `lib/layout`; `ConfigStore`,
 `MonitorModel`, `ThumbnailCache`, `MonitorTile`, `ArrangementView`, `WallpaperEditor`
-(+ `WallpaperEditorParams`), `systemColorMode`, `freeTypeName`.
+(+ `WallpaperEditorParams`), `newModeToggle`, `systemColorMode`, `freeTypeName`.
 
 `WallpaperEditor` (a vertical `Gtk.Box`):
-- `new WallpaperEditor({ inlineToggle?: boolean = true, edit_mode?: 'light' | 'dark',
-  ...Gtk.Box props })`. With `inlineToggle: false` the caller places `editor.modeToggle`
-  (an `Adw.ToggleGroup`).
-- Property `edit-mode` (`'light' | 'dark'`, read/write, two-way synced with the toggle);
-  default the system `color-scheme`.
+- `new WallpaperEditor({ mode?: 'light' | 'dark', show_mode_toggle?: boolean,
+  ...Gtk.Box props })`; an `undefined` value counts as unset.
+- Property `mode` (`'light' | 'dark'`, read/write, `notify::mode`, bindable): the edited
+  block; default the system `color-scheme`. Other values are ignored.
+- Property `show-mode-toggle` (boolean, read/write, default `true`): shows the built-in
+  Light/Dark toggle. Set `false` when the host drives `mode`, e.g.
+  `editor.bind_property('mode', hostToggle, 'active-name', BIDIRECTIONAL | SYNC_CREATE)`.
+- `newModeToggle(editor?)` returns the same Light/Dark `Adw.ToggleGroup` (names `light` /
+  `dark`), bound both ways to `editor.mode` when given.
 - Signal `entry-written(colorMode, connector, file, fitMode)` after each write.
 - Starts its config/monitor/focus watchers on realize, stops them on unrealize. The file
   dialog's parent is the widget's root window, if any.
@@ -95,7 +100,7 @@ Embedding rules (keep them when changing `src/ui/`):
 - **Class fields:** esbuild ignores `tsconfig.json` under `node_modules`, so consumers bundle
   these classes with their own field semantics (`[[Define]]` for ES2022 by default). Never
   declare a field that a GObject property or construct-time setter writes; use `declare`
-  (see `_editMode`). Mural's own tsconfig sets `useDefineForClassFields: false`.
+  (see `_mode`, `_showModeToggle`). Mural's own tsconfig sets `useDefineForClassFields: false`.
 - **No JS vfunc during finalization:** GJS blocks JS vfuncs/signals during GC; `unroot`
   runs there when a closed window is collected. Hook lifecycle on `realize`/`unrealize`.
 - No `Adw.Application`, main window, or global CSS provider assumed.

@@ -2,6 +2,7 @@ import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import { newModeToggle } from './ui/modeToggle.js';
 import { WallpaperEditor } from './ui/wallpaperEditor.js';
 
 // GJS provides console globally; absent from lib ES2022, so declare what we use.
@@ -15,10 +16,10 @@ function buildWindow(app: Adw.Application): Adw.ApplicationWindow {
     default_width: 600,
   });
 
-  const editor = new WallpaperEditor({ inlineToggle: false });
+  const editor = new WallpaperEditor({ show_mode_toggle: false });
 
   const header = new Adw.HeaderBar();
-  header.set_title_widget(editor.modeToggle);
+  header.set_title_widget(newModeToggle(editor));
   // Open Display Settings (only if gnome-control-center is present).
   if (GLib.find_program_in_path('gnome-control-center')) {
     const btn = new Gtk.Button({ label: 'Open Display Settings' });

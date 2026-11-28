@@ -10,5 +10,6 @@ export { ThumbnailCache } from '../ui/thumbnailCache.js';
 export { MonitorTile } from '../ui/monitorTile.js';
 export { ArrangementView } from '../ui/arrangement.js';
 export { WallpaperEditor, type WallpaperEditorParams } from '../ui/wallpaperEditor.js';
+export { newModeToggle } from '../ui/modeToggle.js';
 export { systemColorMode } from '../ui/colorScheme.js';
 export { freeTypeName } from '../ui/gtype.js';

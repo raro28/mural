@@ -1,4 +1,4 @@
-import Adw from 'gi://Adw';
+import type Adw from 'gi://Adw';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
@@ -8,17 +8,17 @@ import { inheritance, resolveWithOrigin } from '../lib/origin.js';
 import { ArrangementView } from './arrangement.js';
 import { systemColorMode } from './colorScheme.js';
 import { freeTypeName } from './gtype.js';
+import { newModeToggle } from './modeToggle.js';
 import { ConfigStore } from './configStore.js';
 import { MonitorModel } from './monitorModel.js';
 import { MonitorTile } from './monitorTile.js';
 import { ThumbnailCache } from './thumbnailCache.js';
 
 export interface WallpaperEditorParams extends Partial<Gtk.Box.ConstructorProps> {
-  /** Pack the Light/Dark toggle above the arrangement (default true). When false, place
-   *  `modeToggle` yourself, e.g. as a header bar title widget. */
-  inlineToggle?: boolean;
-  /** Initial `edit-mode`; default the system color-scheme. */
-  edit_mode?: ColorMode;
+  /** Initial `mode`; default the system color-scheme. */
+  mode?: ColorMode;
+  /** Initial `show-mode-toggle`; default true. */
+  show_mode_toggle?: boolean;
 }
 
 function isColorMode(v: unknown): v is ColorMode {
@@ -27,18 +27,26 @@ function isColorMode(v: unknown): v is ColorMode {
 
 /**
  * Light/Dark mode toggle + to-scale monitor arrangement over the config file.
- * Property `edit-mode` ('light' | 'dark'): the block being edited; initially the system
- * color-scheme. Signal `entry-written` (colorMode, connector, file, fitMode) after each
- * write. Watches the config, monitors, and window focus only while realized (unrealize
- * runs on window close, before GC, so no JS vfunc runs during finalization).
+ * Property `mode` ('light' | 'dark', notify, bindable): the block being edited; initially
+ * the system color-scheme. Property `show-mode-toggle` (default true): show the built-in
+ * toggle; set false when the host drives `mode` (e.g. bind its own `newModeToggle(editor)`).
+ * Signal `entry-written` (colorMode, connector, file, fitMode) after each write.
+ * Watches the config, monitors, and window focus only while realized (unrealize runs on
+ * window close, before GC, so no JS vfunc runs during finalization).
+ * Property backing fields are `declare`d: construct-time setters run inside super(), and a
+ * defined field would reset them afterwards under [[Define]] class-field semantics.
  */
 export const WallpaperEditor = GObject.registerClass(
   {
     GTypeName: freeTypeName('MuralWallpaperEditor'),
     Properties: {
-      'edit-mode': GObject.ParamSpec.string(
-        'edit-mode', 'Edit mode', 'Color-scheme block being edited: light or dark',
+      'mode': GObject.ParamSpec.string(
+        'mode', 'Mode', 'Color-scheme block being edited: light or dark',
         GObject.ParamFlags.READWRITE, 'light',
+      ),
+      'show-mode-toggle': GObject.ParamSpec.boolean(
+        'show-mode-toggle', 'Show mode toggle', 'Show the built-in Light/Dark toggle',
+        GObject.ParamFlags.READWRITE, true,
       ),
     },
     Signals: {
@@ -48,9 +56,9 @@ export const WallpaperEditor = GObject.registerClass(
     },
   },
   class extends Gtk.Box {
-    declare private _editMode: ColorMode | undefined;
-    /** The Light/Dark selector; packed inline unless `inlineToggle: false`. */
-    readonly modeToggle: Adw.ToggleGroup;
+    declare private _mode: ColorMode | undefined;
+    declare private _showModeToggle: boolean | undefined;
+    declare private toggle: Adw.ToggleGroup | undefined;
     private readonly store = new ConfigStore();
     private readonly model = new MonitorModel();
     private readonly cache = new ThumbnailCache();
@@ -61,42 +69,40 @@ export const WallpaperEditor = GObject.registerClass(
     private live = false;
 
     constructor(params: WallpaperEditorParams = {}) {
-      const { inlineToggle = true, ...props } = params;
+      // GJS rejects an undefined property value, so `{ mode: undefined }` means unset.
+      const props = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
       super({ orientation: Gtk.Orientation.VERTICAL, spacing: 12, ...props });
+      if (this._mode === undefined) this._mode = systemColorMode();
 
-      this.modeToggle = new Adw.ToggleGroup({ halign: Gtk.Align.CENTER });
-      this.modeToggle.add(new Adw.Toggle({
-        name: 'light', label: 'Light', icon_name: 'weather-clear-symbolic',
-        tooltip: 'Edit the wallpapers shown with the light style',
-      }));
-      this.modeToggle.add(new Adw.Toggle({
-        name: 'dark', label: 'Dark', icon_name: 'weather-clear-night-symbolic',
-        tooltip: 'Edit the wallpapers shown with the dark style',
-      }));
-      if (this._editMode === undefined) this._editMode = systemColorMode();
-      this.modeToggle.set_active_name(this._editMode);
-      this.modeToggle.connect('notify::active-name', () => {
-        const name = this.modeToggle.get_active_name();
-        if (isColorMode(name)) this.edit_mode = name;
-      });
-      if (inlineToggle) this.append(this.modeToggle);
+      this.toggle = newModeToggle(this);
+      this.toggle.set_visible(this.show_mode_toggle);
+      this.append(this.toggle);
 
       this.arrangement = new ArrangementView();
       this.append(this.arrangement);
       this.arrangement.connect('notify::width', () => this.placeTiles());
     }
 
-    get edit_mode(): ColorMode {
-      return this._editMode ?? 'light';
+    get mode(): ColorMode {
+      return this._mode ?? 'light';
     }
 
-    set edit_mode(v: string) {
-      if (!isColorMode(v) || v === this._editMode) return;
-      this._editMode = v;
-      // Unset during construct-time property init (before the toggle exists).
-      this.modeToggle?.set_active_name(v);
-      this.notify('edit-mode');
+    set mode(v: string) {
+      if (!isColorMode(v) || v === this._mode) return;
+      this._mode = v;
+      this.notify('mode');
       if (this.live) this.refresh();
+    }
+
+    get show_mode_toggle(): boolean {
+      return this._showModeToggle ?? true;
+    }
+
+    set show_mode_toggle(v: boolean) {
+      if (v === this.show_mode_toggle) return;
+      this._showModeToggle = v;
+      this.toggle?.set_visible(v); // unset while construct-time properties are applied
+      this.notify('show-mode-toggle');
     }
 
     vfunc_realize(): void {
@@ -128,12 +134,12 @@ export const WallpaperEditor = GObject.registerClass(
       for (const { connector, label } of this.model.connectors()) {
         const tile = new MonitorTile(connector, label, this.cache);
         tile.onPick((c) => {
-          const colorMode = this.edit_mode;
+          const colorMode = this.mode;
           this.chooseFile((file) => this.write(colorMode, c, file, this.resolved(colorMode, c)?.mode ?? 'zoom'));
         });
         tile.onMode((c, m) => {
-          const file = this.resolved(this.edit_mode, c)?.file;
-          if (file) this.write(this.edit_mode, c, file, m); // nothing to attach a mode to otherwise
+          const file = this.resolved(this.mode, c)?.file;
+          if (file) this.write(this.mode, c, file, m); // nothing to attach a mode to otherwise
         });
         this.tiles.set(connector, tile);
       }
@@ -147,8 +153,8 @@ export const WallpaperEditor = GObject.registerClass(
     private refresh(): void {
       const cfg = this.store.read();
       for (const [connector, tile] of this.tiles) {
-        const r = resolveWithOrigin(cfg, this.edit_mode, connector);
-        tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.edit_mode));
+        const r = resolveWithOrigin(cfg, this.mode, connector);
+        tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode));
       }
       this.placeTiles();
     }
