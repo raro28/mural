@@ -87,7 +87,8 @@ Exports: everything from `lib/config`, `lib/configFile`, `lib/mode`, `lib/origin
 - `new WallpaperEditor({ mode?: 'light' | 'dark', show_mode_toggle?: boolean,
   ...Gtk.Box props })`; an `undefined` value counts as unset.
 - Property `mode` (`'light' | 'dark'`, read/write, `notify::mode`, bindable): the edited
-  block; default the system `color-scheme`. Other values are ignored.
+  block; default the system `color-scheme`. Other values are ignored. `notify` fires only
+  when the value changes (`EXPLICIT_NOTIFY`, also on `show-mode-toggle` and `config-error`).
 - Property `show-mode-toggle` (boolean, read/write, default `true`): shows the built-in
   Light/Dark toggle. Set `false` when the host drives `mode`, e.g.
   `editor.bind_property('mode', hostToggle, 'active-name', BIDIRECTIONAL | SYNC_CREATE)`.

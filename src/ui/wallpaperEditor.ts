@@ -44,11 +44,11 @@ export const WallpaperEditor = GObject.registerClass(
     Properties: {
       'mode': GObject.ParamSpec.string(
         'mode', 'Mode', 'Color-scheme block being edited: light or dark',
-        GObject.ParamFlags.READWRITE, 'light',
+        GObject.ParamFlags.READWRITE | GObject.ParamFlags.EXPLICIT_NOTIFY, 'light',
       ),
       'show-mode-toggle': GObject.ParamSpec.boolean(
         'show-mode-toggle', 'Show mode toggle', 'Show the built-in Light/Dark toggle',
-        GObject.ParamFlags.READWRITE, true,
+        GObject.ParamFlags.READWRITE | GObject.ParamFlags.EXPLICIT_NOTIFY, true,
       ),
       'config-error': GObject.ParamSpec.string(
         'config-error', 'Config error', 'Why config.json cannot be edited, or null',

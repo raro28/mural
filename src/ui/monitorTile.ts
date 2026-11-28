@@ -151,6 +151,8 @@ export const MonitorTile = GObject.registerClass(
       this.area.setContent(file ? this.cache.texture(file) : null, mode);
       this.area.set_opacity(inherited ? 0.55 : 1);
       this.chip.set_label(LABELS[mode]);
+      // A fit-mode needs an image: with none resolved there is nothing to fit or to write.
+      this.chip.set_visible(file !== null);
       this.badgeBox.set_visible(inherited !== null);
       this.badge.set_label(inherited?.badge ?? '');
       this.set_tooltip_text(inherited?.tooltip ?? null);

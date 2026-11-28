@@ -13,10 +13,11 @@ is not a shell extension. App-id `dev.muy.Mural`.
 
 - The **Light / Dark** toggle in the header bar selects which style you are editing. It starts
   on the current system style.
-- Click a monitor to choose its image; the chip at its bottom-left sets the fit-mode (`Zoom`,
-  `Fill`, `Fit`, `Center`). Every change is written immediately; edits made to the file by
-  other programs show up live. If the file exists but cannot be read or is not a valid JSON
-  object, Mural says so in a banner and changes nothing until it is fixed or removed.
+- Click a monitor to choose its image; once it shows one, the chip at its bottom-left sets the
+  fit-mode (`Zoom`, `Fill`, `Fit`, `Center`). Every change is written immediately; edits made
+  to the file by other programs show up live. If the file exists but cannot be read or is not
+  a valid JSON object, Mural says so in a banner and changes nothing until it is fixed or
+  removed.
 - A dimmed monitor with a badge has no image of its own for the edited style and shows what the
   reader falls back to: `Default` (this style's default), `From Light` / `From Dark` (this
   monitor's image in the other style), `Light default` / `Dark default`, or `Not set`.

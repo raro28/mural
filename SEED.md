@@ -70,7 +70,8 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
 
 - **Shape:** standalone Adwaita app, plus the embeddable kit. No second extension.
 - **Scope:** to-scale arrangement; per-monitor wallpaper pick and fit-mode, per color mode;
-  WYSIWYG thumbnail; tiles mark an inherited (fallback) entry. Mural edits
+  WYSIWYG thumbnail; tiles mark an inherited (fallback) entry; a tile with no image (`Not
+  set`) has no fit-mode chip, since a mode needs a file to attach to. Mural edits
   `<mode>.monitors[connector]` only; editing a block's `default` and clearing an entry are
   not provided. Folder browse, presets, shuffle deferred.
 - **Light/Dark editing:** an `Adw.ToggleGroup` (Light/Dark) selects the edited block; it
