@@ -1,6 +1,7 @@
 # Mural — Design
 
-Date: 2026-06-27. Status: approved, pending implementation plan.
+Date: 2026-06-27. Status: implemented in 1.0.x (flat config). Scope: v1 only; the current
+contract (light/dark v2), kit and decisions are in `SEED.md` and `CLAUDE.md`.
 Companion: `SEED.md` (decision record + config contract). This doc is the consolidated design.
 
 ## 1. Purpose & scope

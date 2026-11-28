@@ -1,15 +1,70 @@
 # Mural
 
 A standalone GTK4 / libadwaita editor for per-monitor wallpapers. Mural shows a to-scale
-arrangement of your monitors; pick a wallpaper and a fit-mode per monitor, and it writes
-`~/.config/per-monitor-wallpaper/config.json` — the config consumed by the
-[`per-monitor-wallpaper`](https://github.com/raro28/per-monitor-wallpaper) GNOME Shell
-extension (or any reader of that format).
+arrangement of your monitors; pick a wallpaper and a fit-mode per monitor, separately for the
+light and the dark style, and it writes `~/.config/per-monitor-wallpaper/config.json` — the
+config consumed by the [`per-monitor-wallpaper`](https://github.com/raro28/per-monitor-wallpaper)
+GNOME Shell extension (3.0.0 or later; or any reader of that format).
 
-Mural is not a shell extension; it is an ordinary GTK app that only reads monitor geometry and
-writes the config file. App-id `dev.muy.Mural`.
+Mural is an ordinary GTK app that only reads monitor geometry and writes the config file. It
+is not a shell extension. App-id `dev.muy.Mural`.
 
-## Status
+## Using it
 
-Design phase. See `SEED.md` for what Mural is and the decisions so far, and
-`docs/superpowers/specs/` for the design.
+- The **Light / Dark** toggle in the header bar selects which style you are editing. It starts
+  on the current system style.
+- Click a monitor to choose its image; the chip at its bottom-left sets the fit-mode (`Zoom`,
+  `Fill`, `Fit`, `Center`). Every change is written immediately; edits made to the file by
+  other programs show up live.
+- A dimmed monitor with a badge has no image of its own for the edited style and shows what the
+  reader falls back to: `Default` (this style's default), `From Light` / `From Dark` (this
+  monitor's image in the other style), `Light default` / `Dark default`, or `Not set`.
+
+## Config
+
+```json
+{
+  "light": {
+    "default": "/path/to/day.jpg",
+    "monitors": { "DP-1": { "file": "/path/to/left.jpg", "mode": "zoom" } }
+  },
+  "dark": {
+    "default": "/path/to/night.jpg",
+    "monitors": { "DP-1": { "file": "/path/to/left-dark.jpg" } }
+  }
+}
+```
+
+- Keys under `monitors` are mutter connector names (`DP-1`, `HDMI-1`, `eDP-1`).
+- Each monitor takes the first that is set: the active style's `monitors` entry, its
+  `default`, the other style's `monitors` entry, the other style's `default`.
+- A flat config (`{ "default", "monitors" }`, as written by Mural 1.x) is read as both styles.
+  Mural writes the `light`/`dark` shape only; the first change converts a flat file by copying
+  it into both blocks. Readers older than per-monitor-wallpaper 3.0.0 do not read that shape.
+
+## Embedding (kit)
+
+Another GJS GTK4 program (e.g. a GNOME Shell extension's prefs) can embed Mural's editor:
+
+```json
+"dependencies": { "mural": "github:raro28/mural#<ref>" }
+```
+
+```ts
+import { WallpaperEditor } from 'mural';
+const editor = new WallpaperEditor();          // Light/Dark toggle + arrangement
+group.add(editor);                             // e.g. an Adw.PreferencesGroup
+editor.connect('entry-written', (_e, mode, connector, file, fit) => { /* ... */ });
+```
+
+Bundle with esbuild (`--external:gi://*`). `mural/config` and `mural/mode` expose the pure
+config logic without any `gi://` import. API and embedding rules: `CLAUDE.md` → Kit.
+
+## Build
+
+```sh
+npm ci && npm run check && npm run lint && npm test && npm run build   # -> dist/mural.js
+gjs -m dist/mural.js
+```
+
+See `SEED.md` for the decisions record.

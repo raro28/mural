@@ -5,16 +5,18 @@
 A standalone **GTK4 / libadwaita** desktop app (GJS, TypeScript) that edits per-monitor
 wallpaper assignments by writing `~/.config/per-monitor-wallpaper/config.json`. It shows a
 to-scale arrangement of the connected monitors; you pick a wallpaper and a fit-mode per
-monitor. App-id `dev.muy.Mural`.
+monitor, for the light and the dark style. App-id `dev.muy.Mural`. Its editor widgets also ship
+as a kit (`src/kit/index.ts`) for embedding in another GJS GTK4 program.
 
 Mural is **not** a GNOME Shell extension and never runs inside gnome-shell. It is an ordinary
 GTK client: GDK for monitor geometry, Glycin/Gdk for thumbnails, plain file I/O for the config.
-It is coupled to nothing but the config **schema**.
+It is coupled to nothing but the config **schema** (v2: `light`/`dark` blocks; see `SEED.md`).
 
 **Read `SEED.md` first** — it is the authoritative record of what Mural is, why it exists, the
 full config contract, the decisions locked, and the open design questions.
 
-Target host: **Fedora 44, GNOME 50.2, GTK 4.22**.
+Target host: **Fedora 45, GNOME 51.1, GTK 4.24, libadwaita 1.10, gjs 1.90** (re-derive:
+`rpm -E %fedora`, `rpm -q gnome-shell gtk4 libadwaita gjs`).
 
 ## Chat format
 
@@ -31,23 +33,72 @@ These rules bind your replies and any document you write or edit, equally.
 
 "Verified" means reproduced on this host, not "the build passed".
 
-- GUI behavior requires a **real GTK / Wayland session** — it cannot be verified headless. A
-  green type-check / lint / build proves the bundle compiles, nothing more. Verify the app by
-  running it on this host and observing.
-- Pure logic ported from the extension's `lib/` (geometry, config, mode) is **node-testable** —
-  that is the headless-verifiable part. Keep it pure and test it.
+- GUI behavior requires a **real GTK / Wayland session**. A green type-check / lint / build
+  proves the bundle compiles, nothing more. Verify the app by running it and observing: on
+  this host, or (without opening windows on the operator's desktop) as a Wayland client of a
+  nested `gnome-shell --headless --virtual-monitor WxH` on a private `dbus-run-session` with a
+  throwaway `HOME` and `XDG_RUNTIME_DIR`, taking screenshots over
+  `org.gnome.Shell.Screenshot`. Screenshot and `Eval` need unsafe mode in the nested shell
+  (a test-only extension that sets `global.context.unsafe_mode = true`).
+- Pure logic (`src/lib/*`: config, mode, layout, origin) is **node-testable**. Keep it pure
+  and test it.
 
 ## Architecture
 
-A single standalone app, seeded from the extension's GUI:
+- `src/lib/` — pure, no `gi://`: `config` + `mode` (verbatim copies from
+  per-monitor-wallpaper; see SEED), `origin` (resolved entry + which fallback step supplied
+  it, badge text), `layout` (to-scale arrangement).
+- `src/ui/` — GTK units: `configStore` (tolerant RMW of `config.json` + directory watch),
+  `monitorModel` (`Gdk.Display.get_monitors()`), `thumbnailCache` (Glycin decode, Gdk
+  fallback), `monitorTile`, `arrangement`, `wallpaperEditor` (Light/Dark toggle +
+  arrangement + pick/write), `colorScheme` (system mode), `gtype` (`freeTypeName`).
+- `src/kit/index.ts` — the kit's public surface (below).
+- `src/mural.ts` — app entry: `Adw.Application` window around one `WallpaperEditor`, the
+  toggle as header title widget.
 
-- Reuse `prefs/*` (`arrangement`, `configStore`, `monitorModel`, `monitorTile`,
-  `thumbnailCache`) and the pure `lib/*` (`config`, `layout`, `mode`).
-- `monitorModel` already uses `Gdk.Display.get_default().get_monitors()` — pure GDK, no shell
-  coupling — so it ports directly.
-- Toolchain mirrors the extension: TypeScript + esbuild (ESM, externalize `gi://*`), `@girs`
-  types. Concrete build/test/lint scripts are established when the project is scaffolded; do
-  not assert commands that do not yet exist.
+```sh
+npm ci
+npm run check    # tsc --noEmit
+npm run lint     # eslint src
+npm test         # esbuild src/lib/*.test.ts -> node --test
+npm run build    # esbuild src/mural.ts -> dist/mural.js (ESM, gi://* external)
+```
+
+CI: `.github/workflows/ci.yml` runs those four on pull requests and pushes to `main`;
+`release.yml` runs them on `v*` tags, then `scripts/package.sh` builds the release tarball.
+
+## Kit (library use)
+
+Consumers add `"mural": "github:raro28/mural#<ref>"` and bundle with esbuild (`gi://*`
+external). `package.json` `exports`: `.` → `src/kit/index.ts`; `./config`, `./mode` → the pure
+libs (no `gi://`, safe inside gnome-shell). No `prepare` script, so the git install needs no
+devDeps. Requires the Glycin typelibs (`gi://Gly`, `gi://GlyGtk4`) at runtime.
+
+Exports: everything from `lib/config`, `lib/mode`, `lib/origin`, `lib/layout`; `ConfigStore`,
+`MonitorModel`, `ThumbnailCache`, `MonitorTile`, `ArrangementView`, `WallpaperEditor`
+(+ `WallpaperEditorParams`), `systemColorMode`, `freeTypeName`.
+
+`WallpaperEditor` (a vertical `Gtk.Box`):
+- `new WallpaperEditor({ inlineToggle?: boolean = true, edit_mode?: 'light' | 'dark',
+  ...Gtk.Box props })`. With `inlineToggle: false` the caller places `editor.modeToggle`
+  (an `Adw.ToggleGroup`).
+- Property `edit-mode` (`'light' | 'dark'`, read/write, two-way synced with the toggle);
+  default the system `color-scheme`.
+- Signal `entry-written(colorMode, connector, file, fitMode)` after each write.
+- Starts its config/monitor/focus watchers on realize, stops them on unrealize. The file
+  dialog's parent is the widget's root window, if any.
+
+Embedding rules (keep them when changing `src/ui/`):
+- **GTypeNames** go through `freeTypeName('MuralX')` (the name if free, else `MuralX_N`):
+  registering a taken name throws, and several bundles may share a process (e.g.
+  `org.gnome.Shell.Extensions`).
+- **Class fields:** esbuild ignores `tsconfig.json` under `node_modules`, so consumers bundle
+  these classes with their own field semantics (`[[Define]]` for ES2022 by default). Never
+  declare a field that a GObject property or construct-time setter writes; use `declare`
+  (see `_editMode`). Mural's own tsconfig sets `useDefineForClassFields: false`.
+- **No JS vfunc during finalization:** GJS blocks JS vfuncs/signals during GC; `unroot`
+  runs there when a closed window is collected. Hook lifecycle on `realize`/`unrealize`.
+- No `Adw.Application`, main window, or global CSS provider assumed.
 
 ## Document hygiene
 
@@ -77,7 +128,7 @@ Mural ships as an RPM. Spec conventions (from the operator's rpm-specs):
 - `%changelog`: escape macros as `%%`; entry header
   `* Day Mon DD YYYY Name <email> - VERSION-RELEASE`.
 - `rpmlint` must report **0 errors, 0 warnings**; build in a clean chroot
-  (`mock -r fedora-44-x86_64`).
+  (`mock -r fedora-$(rpm -E %fedora)-x86_64`; COPR builds fedora-44 and fedora-45).
 - Ship a `.desktop` (`dev.muy.Mural.desktop`) and AppStream metainfo; validate with
   `desktop-file-validate` and `appstreamcli validate`.
 
