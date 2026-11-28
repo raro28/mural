@@ -12,21 +12,17 @@ test('configState: a JSON object -> parsed config', () => {
   assert.deepEqual(configState('{}'), { config: {}, error: null });
 });
 
-test('configState: a leading UTF-8 BOM is ignored', () => {
-  assert.deepEqual(configState('﻿{ "light": { "default": "/l.jpg" } }'), { config: { light: { default: '/l.jpg' } }, error: null });
-  assert.deepEqual(configState('﻿{}'), { config: {}, error: null });
-  assert.deepEqual(configState('﻿[]'), { config: null, error: 'config.json does not hold a JSON object' });
-  assert.deepEqual(configState('﻿{'), { config: null, error: 'config.json is not valid JSON' });
-  assert.deepEqual(configState('{﻿}'), { config: null, error: 'config.json is not valid JSON' }, 'only a leading BOM');
+test('configState: a 0-byte file -> empty config, writable', () => {
+  assert.deepEqual(configState(''), { config: {}, error: null });
 });
 
-test('configState: a file with no content (0 bytes, or a BOM only) -> empty config, writable', () => {
-  assert.deepEqual(configState(''), { config: {}, error: null });
-  assert.deepEqual(configState('﻿'), { config: {}, error: null });
+test('configState: a BOM-prefixed file is not valid JSON (the reader does not accept a BOM)', () => {
+  for (const text of ['\uFEFF', '\uFEFF{}', '\uFEFF{ "light": { "default": "/l.jpg" } }'])
+    assert.deepEqual(configState(text), { config: null, error: 'config.json is not valid JSON' }, JSON.stringify(text));
 });
 
 test('configState: invalid JSON -> error, no config', () => {
-  for (const text of ['  \n', '﻿ \n', '{', '{ "light": { "monitors": { "A": {}, } } }', 'light'])
+  for (const text of ['  \n', '{', '{ "light": { "monitors": { "A": {}, } } }', 'light'])
     assert.deepEqual(configState(text), { config: null, error: 'config.json is not valid JSON' }, JSON.stringify(text));
 });
 
@@ -47,15 +43,12 @@ test('monitorEntryText: keeps keys Mural does not own', () => {
   assert.deepEqual(out, { version: 9, light: { note: 'x', default: '/l.jpg', monitors: { A: { file: '/1.jpg', mode: 'zoom' } } } });
 });
 
-test('monitorEntryText: an empty file and a BOM-prefixed object are written as v2', () => {
-  const empty = JSON.parse(monitorEntryText(configState(''), 'light', 'A', '/1.jpg', 'zoom')!);
-  assert.deepEqual(empty, { light: { monitors: { A: { file: '/1.jpg', mode: 'zoom' } } }, dark: {} });
-  const bom = monitorEntryText(configState('﻿{ "foreign": 1, "light": {} }'), 'dark', 'A', '/1.jpg', 'fit')!;
-  assert.deepEqual(JSON.parse(bom), { foreign: 1, light: {}, dark: { monitors: { A: { file: '/1.jpg', mode: 'fit' } } } });
-  assert.ok(!bom.includes('﻿'));
+test('monitorEntryText: a 0-byte file is written as v2', () => {
+  const out = JSON.parse(monitorEntryText(configState(''), 'light', 'A', '/1.jpg', 'zoom')!);
+  assert.deepEqual(out, { light: { monitors: { A: { file: '/1.jpg', mode: 'zoom' } } }, dark: {} });
 });
 
 test('monitorEntryText: an unusable file refuses the write', () => {
-  for (const text of ['{', '[]', 'null', ' ', '﻿[]'])
+  for (const text of ['{', '[]', 'null', ' ', '\uFEFF', '\uFEFF{}'])
     assert.equal(monitorEntryText(configState(text), 'light', 'A', '/1.jpg', 'zoom'), null, text);
 });
