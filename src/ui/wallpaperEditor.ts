@@ -31,7 +31,8 @@ function isColorMode(v: unknown): v is ColorMode {
  * the system color-scheme. Property `show-mode-toggle` (default true): show the built-in
  * toggle; set false when the host drives `mode` (e.g. bind its own `newModeToggle(editor)`).
  * Property `config-error` (read-only string, notify): why config.json cannot be edited (it
- * exists but cannot be read or parsed), else null; a banner shows it and writes are refused.
+ * has content (not 0 bytes) that cannot be read or parsed as a JSON object), else null; a
+ * banner shows it and writes are refused.
  * Signal `entry-written` (colorMode, connector, file, fitMode) after each write.
  * Holds tiles and watches the config, monitors, and window focus only while realized
  * (unrealize runs on window close, before GC, so no JS vfunc runs during finalization).
@@ -79,14 +80,17 @@ export const WallpaperEditor = GObject.registerClass(
     constructor(params: WallpaperEditorParams = {}) {
       // GJS rejects an undefined property value, so `{ mode: undefined }` means unset.
       const props = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
-      super({ orientation: Gtk.Orientation.VERTICAL, spacing: 12, ...props });
+      super({ orientation: Gtk.Orientation.VERTICAL, ...props });
       if (this._mode === undefined) this._mode = systemColorMode();
 
       // Shown while config.json exists but cannot be read or parsed; editing is off then.
       this.banner = new Adw.Banner({ use_markup: false });
       this.append(this.banner);
 
+      // No box `spacing`: an unrevealed banner is still a visible child and would take one.
+      // The toggle carries the gap below it instead, and a hidden toggle takes none.
       this.toggle = newModeToggle(this);
+      this.toggle.set_margin_bottom(12);
       this.toggle.set_visible(this.show_mode_toggle);
       this.append(this.toggle);
 

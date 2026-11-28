@@ -12,8 +12,17 @@ test('configState: a JSON object -> parsed config', () => {
   assert.deepEqual(configState('{}'), { config: {}, error: null });
 });
 
+test('configState: a 0-byte file -> empty config, writable', () => {
+  assert.deepEqual(configState(''), { config: {}, error: null });
+});
+
+test('configState: a BOM-prefixed file is not valid JSON (the reader does not accept a BOM)', () => {
+  for (const text of ['\uFEFF', '\uFEFF{}', '\uFEFF{ "light": { "default": "/l.jpg" } }'])
+    assert.deepEqual(configState(text), { config: null, error: 'config.json is not valid JSON' }, JSON.stringify(text));
+});
+
 test('configState: invalid JSON -> error, no config', () => {
-  for (const text of ['', '  \n', '{', '{ "light": { "monitors": { "A": {}, } } }', 'light'])
+  for (const text of ['  \n', '{', '{ "light": { "monitors": { "A": {}, } } }', 'light'])
     assert.deepEqual(configState(text), { config: null, error: 'config.json is not valid JSON' }, JSON.stringify(text));
 });
 
@@ -34,7 +43,12 @@ test('monitorEntryText: keeps keys Mural does not own', () => {
   assert.deepEqual(out, { version: 9, light: { note: 'x', default: '/l.jpg', monitors: { A: { file: '/1.jpg', mode: 'zoom' } } } });
 });
 
+test('monitorEntryText: a 0-byte file is written as v2', () => {
+  const out = JSON.parse(monitorEntryText(configState(''), 'light', 'A', '/1.jpg', 'zoom')!);
+  assert.deepEqual(out, { light: { monitors: { A: { file: '/1.jpg', mode: 'zoom' } } }, dark: {} });
+});
+
 test('monitorEntryText: an unusable file refuses the write', () => {
-  for (const text of ['{', '[]', 'null', ''])
+  for (const text of ['{', '[]', 'null', ' ', '\uFEFF', '\uFEFF{}'])
     assert.equal(monitorEntryText(configState(text), 'light', 'A', '/1.jpg', 'zoom'), null, text);
 });
