@@ -38,7 +38,8 @@ export class MonitorModel {
   }
 
   onChanged(cb: () => void): void {
-    this.listSig = this.monitors.connect('items-changed', () => {
+    // GObject.signal_connect: @girs 5.x types Gio.ListModel.connect without 'items-changed'.
+    this.listSig = GObject.signal_connect(this.monitors, 'items-changed', () => {
       this.rewireMonitorSignals(cb);
       cb();
     });

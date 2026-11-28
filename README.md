@@ -51,10 +51,11 @@ Another GJS GTK4 program (e.g. a GNOME Shell extension's prefs) can embed Mural'
 ```
 
 ```ts
+import GObject from 'gi://GObject';
 import { WallpaperEditor } from 'mural';
 const editor = new WallpaperEditor();          // Light/Dark toggle + arrangement
 group.add(editor);                             // e.g. an Adw.PreferencesGroup
-editor.connect('entry-written', (_e, mode, connector, file, fit) => { /* ... */ });
+GObject.signal_connect(editor, 'entry-written', (_e, mode, connector, file, fit) => { /* ... */ });
 
 // Host-driven mode: hide the built-in toggle and bind your own.
 const hosted = new WallpaperEditor({ show_mode_toggle: false });

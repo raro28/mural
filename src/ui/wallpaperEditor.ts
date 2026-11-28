@@ -167,7 +167,8 @@ export const WallpaperEditor = GObject.registerClass(
 
     private write(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): void {
       this.store.setMonitor(colorMode, connector, file, fitMode);
-      this.emit('entry-written', colorMode, connector, file, fitMode);
+      // signal_emit_by_name: @girs 5.x types emit() with the parent class's signals only.
+      GObject.signal_emit_by_name(this, 'entry-written', colorMode, connector, file, fitMode);
       this.refresh();
     }
 

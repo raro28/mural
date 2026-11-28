@@ -59,7 +59,8 @@ These rules bind your replies and any document you write or edit, equally.
 
 ```sh
 npm ci
-npm run check    # tsc --noEmit
+npm run check    # tsc --noEmit; tsc -p tsconfig.consumer.json (test/consumer.ts: the kit
+                 # imported by package name, with user-theme-sync's compiler settings)
 npm run lint     # eslint src
 npm test         # esbuild src/lib/*.test.ts -> node --test
 npm run build    # esbuild src/mural.ts -> dist/mural.js (ESM, gi://* external)
@@ -89,7 +90,9 @@ Exports: everything from `lib/config`, `lib/mode`, `lib/origin`, `lib/layout`; `
   `editor.bind_property('mode', hostToggle, 'active-name', BIDIRECTIONAL | SYNC_CREATE)`.
 - `newModeToggle(editor?)` returns the same Light/Dark `Adw.ToggleGroup` (names `light` /
   `dark`), bound both ways to `editor.mode` when given.
-- Signal `entry-written(colorMode, connector, file, fitMode)` after each write.
+- Signal `entry-written(colorMode, connector, file, fitMode)` after each write. Connect with
+  `GObject.signal_connect(editor, 'entry-written', cb)`: @girs 5.x types `connect`/`emit`
+  with the parent class's signals only.
 - Starts its config/monitor/focus watchers on realize, stops them on unrealize. The file
   dialog's parent is the widget's root window, if any.
 
@@ -104,6 +107,10 @@ Embedding rules (keep them when changing `src/ui/`):
 - **No JS vfunc during finalization:** GJS blocks JS vfuncs/signals during GC; `unroot`
   runs there when a closed window is collected. Hook lifecycle on `realize`/`unrealize`.
 - No `Adw.Application`, main window, or global CSS provider assumed.
+- **Consumer types:** consumers type-check these sources with their own `@girs`. Mural's
+  `@girs` devDeps match user-theme-sync's (`^5.6.0`); `npm run check` compiles
+  `test/consumer.ts` against the package entries with that consumer's compiler settings.
+  Custom signals go through `GObject.signal_connect` / `GObject.signal_emit_by_name`.
 
 ## Document hygiene
 
