@@ -80,7 +80,6 @@ export const WallpaperEditor = GObject.registerClass(
 
       this.arrangement = new ArrangementView();
       this.append(this.arrangement);
-      this.arrangement.connect('notify::width', () => this.placeTiles());
     }
 
     get mode(): ColorMode {
@@ -156,13 +155,7 @@ export const WallpaperEditor = GObject.registerClass(
         const r = resolveWithOrigin(cfg, this.mode, connector);
         tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode));
       }
-      this.placeTiles();
-    }
-
-    private placeTiles(): void {
-      const w = this.arrangement.get_width() || 560; // 0 before first allocation -> fallback
-      // Fit to width; cap the height so a tall (portrait) arrangement stays reasonable.
-      this.arrangement.render(this.model.arrange(w, 280), this.tiles);
+      this.arrangement.setContent(this.model.geoms(), this.tiles);
     }
 
     private write(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): void {

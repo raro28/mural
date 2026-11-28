@@ -98,7 +98,6 @@ export const MonitorTile = GObject.registerClass(
       this.connector = connector;
       this.cache = cache;
       this.set_focusable(true);
-      this.set_size_request(120, 80);
       this.update_property([Gtk.AccessibleProperty.LABEL], [label]);
 
       this.area = new ThumbnailArea();
