@@ -93,8 +93,9 @@ Exports: everything from `lib/config`, `lib/mode`, `lib/origin`, `lib/layout`; `
 - Signal `entry-written(colorMode, connector, file, fitMode)` after each write. Connect with
   `GObject.signal_connect(editor, 'entry-written', cb)`: @girs 5.x types `connect`/`emit`
   with the parent class's signals only.
-- Starts its config/monitor/focus watchers on realize, stops them on unrealize. The file
-  dialog's parent is the widget's root window, if any.
+- Starts its config/monitor/focus watchers and builds its tiles on realize; on unrealize stops
+  the watchers and tears the tiles down (`MonitorTile.teardown()`: drops callbacks, click
+  gesture, action group). The file dialog's parent is the widget's root window, if any.
 
 Embedding rules (keep them when changing `src/ui/`):
 - **GTypeNames** go through `freeTypeName('MuralX')` (the name if free, else `MuralX_N`):
@@ -106,6 +107,9 @@ Embedding rules (keep them when changing `src/ui/`):
   (see `_mode`, `_showModeToggle`). Mural's own tsconfig sets `useDefineForClassFields: false`.
 - **No JS vfunc during finalization:** GJS blocks JS vfuncs/signals during GC; `unroot`
   runs there when a closed window is collected. Hook lifecycle on `realize`/`unrealize`.
+- **No reference cycles through native signals:** a JS closure connected on a child that
+  captures its owner keeps both alive after the window closes (GC cannot see through the
+  native side). Disconnect or drop such closures on `unrealize`.
 - No `Adw.Application`, main window, or global CSS provider assumed.
 - **Consumer types:** consumers type-check these sources with their own `@girs`. Mural's
   `@girs` devDeps match user-theme-sync's (`^5.6.0`); `npm run check` compiles

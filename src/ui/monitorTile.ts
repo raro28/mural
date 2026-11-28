@@ -90,6 +90,7 @@ export const MonitorTile = GObject.registerClass(
     private chip: Gtk.MenuButton;
     private badge: Gtk.Label;
     private badgeBox: Gtk.Box;
+    private click: Gtk.GestureClick;
     private pickCb: ((c: string) => void) | null = null;
     private modeCb: ((c: string, m: Mode) => void) | null = null;
 
@@ -106,9 +107,9 @@ export const MonitorTile = GObject.registerClass(
       this.set_child(this.area);
 
       // Body click -> pick image.
-      const click = new Gtk.GestureClick();
-      click.connect('released', () => this.pickCb?.(this.connector));
-      this.area.add_controller(click);
+      this.click = new Gtk.GestureClick();
+      this.click.connect('released', () => this.pickCb?.(this.connector));
+      this.area.add_controller(this.click);
 
       // Fit-mode chip (bottom-left overlay).
       const menu = new Gio.Menu();
@@ -159,6 +160,15 @@ export const MonitorTile = GObject.registerClass(
     /** Monitor-px -> tile-px scale (from the arrangement); used to render 'center' faithfully. */
     setRenderScale(scale: number): void {
       this.area.setRenderScale(scale);
+    }
+
+    /** Drop the callbacks, the click gesture and the action group: their JS closures capture
+     *  this tile or its owner, and GC cannot collect a cycle through a native signal. */
+    teardown(): void {
+      this.pickCb = null;
+      this.modeCb = null;
+      this.area.remove_controller(this.click);
+      this.insert_action_group('tile', null);
     }
 
     onPick(cb: (c: string) => void): void { this.pickCb = cb; }

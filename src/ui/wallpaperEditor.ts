@@ -31,7 +31,7 @@ function isColorMode(v: unknown): v is ColorMode {
  * the system color-scheme. Property `show-mode-toggle` (default true): show the built-in
  * toggle; set false when the host drives `mode` (e.g. bind its own `newModeToggle(editor)`).
  * Signal `entry-written` (colorMode, connector, file, fitMode) after each write.
- * Watches the config, monitors, and window focus only while realized (unrealize runs on
+ * Holds tiles and watches the config, monitors, and window focus only while realized (unrealize runs on
  * window close, before GC, so no JS vfunc runs during finalization).
  * Property backing fields are `declare`d: construct-time setters run inside super(), and a
  * defined field would reset them afterwards under [[Define]] class-field semantics.
@@ -125,11 +125,18 @@ export const WallpaperEditor = GObject.registerClass(
       this.win = null;
       this.rootSig = 0;
       this.live = false;
+      this.dropTiles(); // tiles hold closures over this editor; drop them so both can be collected
       super.vfunc_unrealize();
     }
 
-    private rebuildAndRefresh(): void {
+    private dropTiles(): void {
+      this.arrangement.setContent([], new Map());
+      for (const tile of this.tiles.values()) tile.teardown();
       this.tiles.clear();
+    }
+
+    private rebuildAndRefresh(): void {
+      this.dropTiles();
       for (const { connector, label } of this.model.connectors()) {
         const tile = new MonitorTile(connector, label, this.cache);
         tile.onPick((c) => {
