@@ -154,6 +154,9 @@ Mural ships as an RPM. Spec conventions (from the operator's rpm-specs):
   (`mock -r fedora-$(rpm -E %fedora)-x86_64`; COPR builds fedora-44 and fedora-45).
 - Ship a `.desktop` (`dev.muy.Mural.desktop`) and AppStream metainfo; validate with
   `desktop-file-validate` and `appstreamcli validate`.
+- **Release order:** Mural 2.0.0 requires per-monitor-wallpaper >= 3.0.0; release that first.
+  WIP: the spec's `Requires`/`Conflicts` on `gnome-shell-extension-per-monitor-wallpaper`
+  are set in rpm-specs later (SEED → Packaging).
 
 ## Environment
 

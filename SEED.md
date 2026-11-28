@@ -97,6 +97,10 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
   - Install layout: `/usr/bin/mural` → `exec gjs -m /usr/share/mural/mural.js`; desktop, icon
     (`hicolor/scalable/apps/dev.muy.Mural.svg`), metainfo under standard dirs.
   - `Requires`: `gjs`, `gtk4`, `libadwaita`, glycin loaders, GI typelibs.
+  - **Release order:** Mural 2.0.0 requires per-monitor-wallpaper >= 3.0.0 (it writes only
+    the v2 shape, which older readers do not read). Release per-monitor-wallpaper 3.0.0
+    first. WIP: the Mural spec's `Requires`/`Conflicts` on
+    `gnome-shell-extension-per-monitor-wallpaper` are set in rpm-specs later.
 - **RPM `.spec` location:** the spec lives in the **rpm-specs repo**
   (`~/Projects/rpm-specs/apps/mural/mural.spec`), built in COPR raro28/wdm (chroots
   fedora-44 and fedora-45). It consumes the release tarball as `Source0`, installs the files,
@@ -118,4 +122,5 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
 ## Status
 
 1.0.2 released (flat config). 2.0.0 (light/dark config v2 + kit) is WIP on `feat/light-dark`
-until merged and tagged.
+until merged and tagged; it ships after per-monitor-wallpaper 3.0.0 (Packaging → Release
+order).
