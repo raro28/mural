@@ -1,7 +1,7 @@
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
-import { computeArrangement, type Arrangement, type MonitorGeom } from '../lib/layout.js';
+import type { MonitorGeom } from '../lib/layout.js';
 
 export class MonitorModel {
   private readonly monitors: Gio.ListModel;
@@ -29,16 +29,16 @@ export class MonitorModel {
     });
   }
 
-  arrange(areaW: number, areaH: number): Arrangement {
-    const geoms: MonitorGeom[] = this.items().map((m) => {
+  geoms(): MonitorGeom[] {
+    return this.items().map((m) => {
       const g = m.get_geometry();
       return { connector: m.get_connector() ?? '?', geometry: { x: g.x, y: g.y, width: g.width, height: g.height } };
     });
-    return computeArrangement(geoms, areaW, areaH);
   }
 
   onChanged(cb: () => void): void {
-    this.listSig = this.monitors.connect('items-changed', () => {
+    // GObject.signal_connect: @girs 5.x types Gio.ListModel.connect without 'items-changed'.
+    this.listSig = GObject.signal_connect(this.monitors, 'items-changed', () => {
       this.rewireMonitorSignals(cb);
       cb();
     });

@@ -7,9 +7,10 @@
   <summary>Set a wallpaper per monitor</summary>
   <description>
     <p>
-      Mural assigns a wallpaper and fit mode to each connected monitor. It shows a
-      to-scale arrangement of your displays; pick an image per monitor and choose how it
-      fits (zoom, fill, fit, or center). Changes are written immediately.
+      Mural assigns a wallpaper and fit mode to each connected monitor, separately for
+      the light and the dark style. It shows a to-scale arrangement of your displays; pick
+      an image per monitor and choose how it fits (zoom, fill, fit, or center). Changes are
+      written immediately.
     </p>
   </description>
   <launchable type="desktop-id">dev.muy.Mural.desktop</launchable>
@@ -20,6 +21,15 @@
   <url type="bugtracker">https://github.com/raro28/mural/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.0.0" date="2026-11-28">
+      <description>
+        <p>
+          Edit light and dark wallpapers separately. Monitors without their own image for
+          the edited style show the inherited one, dimmed and labeled. The config is written
+          in the light/dark format, which requires per-monitor-wallpaper 3.0.0 or later.
+        </p>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-06-27">
       <description>
         <p>Ship a man page (mural.1).</p>

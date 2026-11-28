@@ -9,11 +9,15 @@ hygiene).
 A standalone **GTK4 / libadwaita** desktop app (GJS, TypeScript) that edits per-monitor
 wallpaper assignments by writing `~/.config/per-monitor-wallpaper/config.json`. It shows a
 to-scale arrangement of the connected monitors; you pick a wallpaper and a fit-mode per
-monitor, and it writes the config. App-id `dev.muy.Mural`.
+monitor, separately for the light and the dark style, and it writes the config. App-id
+`dev.muy.Mural`.
 
 Mural is **not** a GNOME Shell extension and never runs inside gnome-shell. It is an ordinary
 GTK client: **GDK** for monitor geometry, **Glycin/Gdk** for thumbnail decode, plain file I/O
 for the config. It is coupled to nothing but the config **schema** (below).
+
+Its editor widgets also ship as a **kit** (`src/kit/index.ts`) that another GJS GTK4 program
+bundles from source (e.g. a GNOME Shell extension's prefs window).
 
 ## Why it exists — the decoupling
 
@@ -22,81 +26,101 @@ The `per-monitor-wallpaper@ekthor` GNOME Shell extension
 paints each monitor its own wallpaper from the config. Painting per-monitor backgrounds is
 irreducibly shell-side, so the reader must stay a shell extension.
 
-The editing GUI, by contrast, only needs GDK + Glycin + file I/O — nothing shell-specific.
-Today that GUI is bundled inside the extension as its preferences dialog. Mural extracts it
-into an independent app, decoupling the GUI from the extension: separate repo, separate
-version, separate package, depending only on the config schema.
+The editing GUI only needs GDK + Glycin + file I/O — nothing shell-specific. Mural is that GUI
+as an independent app: separate repo, separate version, separate package, depending only on
+the config schema. The extension is reader-only (its bundled prefs were removed in its 2.2.0).
 
 **End state:** two repos joined only by `config.json` — the extension (reader, shell-bound)
-and Mural (writer, standalone). The extension keeps its bundled prefs for now; removing them
-once Mural replaces it is an optional later step, out of scope here.
+and Mural (writer, standalone).
 
 ## The contract — `config.json` (the only coupling)
 
 ```json
-{ "default": "/path.jpg",
-  "monitors": { "DP-1": { "file": "/left.jpg", "mode": "zoom" } } }
+{ "light": { "default": "/day.jpg",   "monitors": { "DP-1": { "file": "/l.jpg", "mode": "zoom" } } },
+  "dark":  { "default": "/night.jpg", "monitors": { "DP-1": { "file": "/l-dark.jpg" } } } }
 ```
 
-- Keys are **mutter connector names** (`DP-1`, `HDMI-1`, `eDP-1`). GDK exposes the same
-  connector names via `Gdk.Monitor.get_connector()`.
+- One block per color mode. The reader paints `dark` when `org.gnome.desktop.interface
+  color-scheme` is `prefer-dark`, else `light`.
+- Each block: `default` (path string or `{file, mode}`) and `monitors`, keyed by **mutter
+  connector names** (`DP-1`, `HDMI-1`, `eDP-1`). GDK exposes the same connector names via
+  `Gdk.Monitor.get_connector()`.
 - `mode`: `zoom` (cover/crop, default), `fill` (stretch), `fit` (letterbox), `center`.
-- `default` paints any monitor not listed under `monitors`.
+- Per monitor, active mode M, other mode O: `M.monitors[c]` → `M.default` →
+  `O.monitors[c]` → `O.default` → unset.
+- No version field: the shape is v2 when a `light` or `dark` key is present. The legacy flat
+  shape (`{ "default", "monitors" }`) is still read and serves both modes. Once a `light` or
+  `dark` key exists, top-level `default`/`monitors` are ignored.
+- Writers write v2 only. `setMonitorEntry(cfg, mode, connector, file, fitMode)` returns
+  `toV2(cfg)` with that one entry set; `toV2` copies a legacy config into both blocks.
+- Parsing is tolerant: invalid JSON, a non-object block, `monitors` or entry reads as unset.
+- Mural writes only when `config.json` is missing (an empty config) or holds a JSON object.
+  A file it cannot read, or that is not valid UTF-8 JSON holding an object, is left untouched;
+  the editor reports it (`config-error`, a banner) and refuses edits until the file is fixed
+  or removed.
+
+`src/lib/config.ts` and `src/lib/mode.ts` (+ tests) are **byte-identical copies** of
+per-monitor-wallpaper's `src/lib/{config,mode}.ts`, currently from its commit `715e3bf`.
+Change them there first, then re-copy.
 
 Mural is one writer of this file among possibly several (and the user may edit it by hand), so
 writes must be **tolerant read-modify-write** — never clobber keys Mural doesn't own.
 
 ## Decisions locked
 
-- **Shape:** standalone Adwaita app only. No second extension.
-- **v1 scope:** strict parity with today's prefs — to-scale arrangement, per-monitor wallpaper
-  pick, fit-mode, WYSIWYG thumbnail. New features (folder browse, presets, shuffle) deferred.
+- **Shape:** standalone Adwaita app, plus the embeddable kit. No second extension.
+- **Scope:** to-scale arrangement; per-monitor wallpaper pick and fit-mode, per color mode;
+  WYSIWYG thumbnail; tiles mark an inherited (fallback) entry; a tile with no image (`Not
+  set`) has no fit-mode chip, since a mode needs a file to attach to. Mural edits
+  `<mode>.monitors[connector]` only; editing a block's `default` and clearing an entry are
+  not provided. Folder browse, presets, shuffle deferred.
+- **Light/Dark editing:** an `Adw.ToggleGroup` (Light/Dark) selects the edited block; it
+  starts on the system `color-scheme`. A tile shows `resolveEntry` for the edited mode; when
+  that is not the edited mode's own `monitors` entry, the thumbnail is dimmed and an OSD badge
+  names the source (`Default`, `From Light`/`From Dark`, `Light default`/`Dark default`,
+  `Not set`).
 - **Config semantics:** immediate write per change (tolerant RMW) + live-watch to reload on
-  external edits. No Save button in v1.
-- **Code reuse:** copy `prefs/*` + `lib/*` into Mural; no shared package. The only permanently
-  shared modules are `lib/config` + `lib/mode` (the schema + fit-mode contract); `lib/layout`
-  and `prefs/*` are Mural-exclusive once the extension is trimmed. **Trigger to revisit:** if
-  the shared `config`/`mode` files grow in complexity, extract them into a shared package.
-- **App shell:** `Adw.Application` + `Adw.ApplicationWindow` with a `HeaderBar`; `ArrangementView`
-  as direct content; "Open Display Settings" in the header; non-resizable. Drop the
-  `PreferencesPage`/`Group`/`Row` wrapper (a prefs-API artifact). Only the `ExtensionPreferences`
-  base, the `fillPreferencesWindow` entry, and the `PreferencesWindow` type need replacing; the
-  rest of `prefs.ts` (store/model/cache wiring, `FileDialog` pick, watchers) ports as-is.
+  external edits. No Save button.
+- **Code reuse:** `lib/config` + `lib/mode` are verbatim copies from the extension (above); no
+  shared package. `lib/layout`, `lib/origin` and `src/ui/*` are Mural's. **Trigger to
+  revisit:** if the shared `config`/`mode` files grow in complexity, extract a shared package.
+- **App shell:** `Adw.Application` + `Adw.ApplicationWindow` with a `HeaderBar` (Light/Dark
+  toggle as title widget, "Open Display Settings" at the start); `WallpaperEditor` as content;
+  non-resizable.
+- **Kit:** consumed as an npm git dependency (`github:raro28/mural#<ref>`), bundled from the
+  TS sources by the consumer's esbuild. Mural's own window uses the same `WallpaperEditor`.
+  The kit must not assume an `Adw.Application` or a main window, and must tolerate being
+  bundled more than once into one process (unique GTypeNames).
 - **Packaging:** ship a **prebuilt** esbuild bundle. The mural repo's CI produces a release
-  tarball (`mural.js` + `dev.muy.Mural.desktop` + icon + metainfo + `mural` launcher), mirroring
-  the extension's release job. App assets (desktop, icon, metainfo, launcher) live in the mural
-  repo and ship in the tarball.
+  tarball (`mural.js` + `dev.muy.Mural.desktop` + icon + metainfo + man page + `mural`
+  launcher).
   - Install layout: `/usr/bin/mural` → `exec gjs -m /usr/share/mural/mural.js`; desktop, icon
     (`hicolor/scalable/apps/dev.muy.Mural.svg`), metainfo under standard dirs.
   - `Requires`: `gjs`, `gtk4`, `libadwaita`, glycin loaders, GI typelibs.
+  - **Release order:** Mural 2.0.0 requires per-monitor-wallpaper >= 3.0.0 (it writes only
+    the v2 shape, which older readers do not read). Release per-monitor-wallpaper 3.0.0
+    first. WIP: the Mural spec's `Requires`/`Conflicts` on
+    `gnome-shell-extension-per-monitor-wallpaper` are set in rpm-specs later.
 - **RPM `.spec` location:** the spec lives in the **rpm-specs repo**
-  (`~/Projects/rpm-specs/mural/mural.spec`), built in COPR raro28/wdm on Fedora 44. It consumes
-  the release tarball as `Source0`, installs the files, and `%check`s with `desktop-file-validate`
-  + `appstreamcli validate`. The spec stays thin; `rpmlint` 0/0 gate.
+  (`~/Projects/rpm-specs/apps/mural/mural.spec`), built in COPR raro28/wdm (chroots
+  fedora-44 and fedora-45). It consumes the release tarball as `Source0`, installs the files,
+  and `%check`s with `desktop-file-validate` + `appstreamcli validate`. The spec stays thin;
+  `rpmlint` 0/0 gate.
 - **Name:** Mural. Repo + binary `mural`, display name "Mural".
 - **App-id / desktop / metainfo:** `dev.muy.Mural` (namespace `dev.muy.*`, domain muy.dev).
-- **Host / target:** Fedora 44, GNOME 50.2, GTK 4.22.
+- **Host / target:** Fedora 45, GNOME 51.1, GTK 4.24, libadwaita 1.10, gjs 1.90.
 - **Distribution:** RPM (`.spec` per the operator's rpm-specs conventions). Flatpak possible
   later, not committed.
 - **Visibility:** public repo (github.com/raro28/mural).
-
-## Reusable starting point (from the extension)
-
-The extension's GUI is the seed. Directly portable:
-- `src/prefs/*` — `arrangement`, `configStore` (tolerant RMW + directory watch), `monitorModel`
-  (already pure GDK: `Gdk.Display.get_default().get_monitors()`), `monitorTile`,
-  `thumbnailCache` (Glycin decode + Gdk fallback).
-- `src/lib/*` — pure, runtime-agnostic `config`, `layout`, `mode` (node-testable).
-
-Toolchain mirrors the extension: TypeScript + esbuild (ESM, externalize `gi://*`), `@girs`
-types.
 
 ## Future (desirable, deferred)
 
 - **Edit-then-Save** model (dirty-state + explicit commit) as an alternative to immediate write.
 - Wallpaper-folder browse, saved presets, shuffle/random.
+- Editing a block's `default`; clearing a monitor entry.
 
 ## Status
 
-Design phase. The design spec lands in `docs/superpowers/specs/`; the implementation plan in
-`docs/superpowers/plans/`.
+1.0.2 released (flat config). 2.0.0 (light/dark config v2 + kit) is WIP on `feat/light-dark`
+until merged and tagged; it ships after per-monitor-wallpaper 3.0.0 (Packaging → Release
+order).

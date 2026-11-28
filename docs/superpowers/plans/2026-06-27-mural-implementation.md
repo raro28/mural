@@ -1,5 +1,8 @@
 # Mural Implementation Plan
 
+> Scope: v1 (1.0.x, flat config), implemented. The current contract (light/dark v2), kit and
+> decisions are in `SEED.md` and `CLAUDE.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build Mural — a standalone GTK4/libadwaita app (GJS, TypeScript) that edits `~/.config/per-monitor-wallpaper/config.json` by porting the `per-monitor-wallpaper` extension's prefs GUI into an independent `Adw.Application`.

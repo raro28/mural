@@ -6,6 +6,8 @@ import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import { normalizeMode, type Mode } from '../lib/mode.js';
+import type { Inheritance } from '../lib/origin.js';
+import { freeTypeName } from './gtype.js';
 import type { ThumbnailCache } from './thumbnailCache.js';
 
 const MODES: Mode[] = ['zoom', 'fill', 'fit', 'center'];
@@ -14,7 +16,7 @@ const LABELS: Record<Mode, string> = { zoom: 'Zoom', fill: 'Fill', fit: 'Fit', c
 // Childless leaf painter: draws the (optional) texture with a rounded clip via
 // Gtk.Snapshot. No children -> no manual size-allocate needed.
 const ThumbnailArea = GObject.registerClass(
-  { GTypeName: 'MuralThumbnailArea' },
+  { GTypeName: freeTypeName('MuralThumbnailArea') },
   class extends Gtk.Widget {
     texture: Gdk.Texture | null = null;
     mode: Mode = 'zoom';
@@ -77,15 +79,18 @@ const ThumbnailArea = GObject.registerClass(
   },
 );
 
-// Composite tile: thumbnail + fit-mode chip. Gtk.Overlay
-// positions the chip via halign/valign, so no manual child allocation.
+// Composite tile: thumbnail + fit-mode chip + inheritance badge. Gtk.Overlay
+// positions the overlays via halign/valign, so no manual child allocation.
 export const MonitorTile = GObject.registerClass(
-  { GTypeName: 'MuralMonitorTile' },
+  { GTypeName: freeTypeName('MuralMonitorTile') },
   class extends Gtk.Overlay {
     connector: string;
     private cache: ThumbnailCache;
     private area: InstanceType<typeof ThumbnailArea>;
     private chip: Gtk.MenuButton;
+    private badge: Gtk.Label;
+    private badgeBox: Gtk.Box;
+    private click: Gtk.GestureClick;
     private pickCb: ((c: string) => void) | null = null;
     private modeCb: ((c: string, m: Mode) => void) | null = null;
 
@@ -94,7 +99,6 @@ export const MonitorTile = GObject.registerClass(
       this.connector = connector;
       this.cache = cache;
       this.set_focusable(true);
-      this.set_size_request(120, 80);
       this.update_property([Gtk.AccessibleProperty.LABEL], [label]);
 
       this.area = new ThumbnailArea();
@@ -103,9 +107,9 @@ export const MonitorTile = GObject.registerClass(
       this.set_child(this.area);
 
       // Body click -> pick image.
-      const click = new Gtk.GestureClick();
-      click.connect('released', () => this.pickCb?.(this.connector));
-      this.area.add_controller(click);
+      this.click = new Gtk.GestureClick();
+      this.click.connect('released', () => this.pickCb?.(this.connector));
+      this.area.add_controller(this.click);
 
       // Fit-mode chip (bottom-left overlay).
       const menu = new Gio.Menu();
@@ -119,6 +123,19 @@ export const MonitorTile = GObject.registerClass(
       this.chip.set_menu_model(menu);
       this.add_overlay(this.chip);
 
+      // Inheritance badge (top-right overlay); hidden for an explicit entry.
+      this.badge = new Gtk.Label({ css_classes: ['caption-heading'] });
+      this.badgeBox = new Gtk.Box({
+        css_classes: ['osd', 'toolbar'],
+        halign: Gtk.Align.END,
+        valign: Gtk.Align.START,
+        margin_top: 6,
+        margin_end: 6,
+        visible: false,
+      });
+      this.badgeBox.append(this.badge);
+      this.add_overlay(this.badgeBox);
+
       const group = new Gio.SimpleActionGroup();
       const action = new Gio.SimpleAction({ name: 'mode', parameter_type: GLib.VariantType.new('s') });
       action.connect('activate', (_a, param) => {
@@ -129,14 +146,31 @@ export const MonitorTile = GObject.registerClass(
 
     }
 
-    setEntry(file: string | null, mode: Mode): void {
+    /** Show an entry; `inherited` marks a fallback (dimmed thumbnail + badge), null = explicit. */
+    setEntry(file: string | null, mode: Mode, inherited: Inheritance | null = null): void {
       this.area.setContent(file ? this.cache.texture(file) : null, mode);
+      this.area.set_opacity(inherited ? 0.55 : 1);
       this.chip.set_label(LABELS[mode]);
+      // A fit-mode needs an image: with none resolved there is nothing to fit or to write.
+      this.chip.set_visible(file !== null);
+      this.badgeBox.set_visible(inherited !== null);
+      this.badge.set_label(inherited?.badge ?? '');
+      this.set_tooltip_text(inherited?.tooltip ?? null);
+      this.update_property([Gtk.AccessibleProperty.DESCRIPTION], [inherited?.tooltip ?? '']);
     }
 
     /** Monitor-px -> tile-px scale (from the arrangement); used to render 'center' faithfully. */
     setRenderScale(scale: number): void {
       this.area.setRenderScale(scale);
+    }
+
+    /** Drop the callbacks, the click gesture and the action group: their JS closures capture
+     *  this tile or its owner, and GC cannot collect a cycle through a native signal. */
+    teardown(): void {
+      this.pickCb = null;
+      this.modeCb = null;
+      this.area.remove_controller(this.click);
+      this.insert_action_group('tile', null);
     }
 
     onPick(cb: (c: string) => void): void { this.pickCb = cb; }
