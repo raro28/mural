@@ -18,3 +18,9 @@ test('normalizeMode: passthrough known, else zoom', () => {
   assert.equal(normalizeMode('nope'), 'zoom');
   assert.equal(normalizeMode(undefined), 'zoom');
 });
+test('normalizeMode/modeToStyle: inherited Object.prototype keys -> zoom', () => {
+  for (const k of ['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf']) {
+    assert.equal(normalizeMode(k), 'zoom');
+    assert.equal(modeToStyle(k), 5);
+  }
+});

@@ -137,6 +137,15 @@ test('resolveEntry: malformed blocks tolerated', () => {
   assert.deepEqual(resolveEntry(cfg, 'light', 'DP-1'), { file: '/night.jpg', mode: 'zoom' });
   assert.equal(resolveEntry({ light: null, dark: [1] } as any, 'dark', 'DP-1'), null);
 });
+test('resolveEntry: mixed shape, top-level flat keys ignored once light or dark exists', () => {
+  const flat = { default: '/flat.jpg', monitors: { 'DP-1': { file: '/f.jpg' } } };
+  for (const mode of ['light', 'dark'] as const) {
+    const cfg = { light: { default: '/l.jpg' }, ...flat } as any;
+    assert.deepEqual(resolveEntry(cfg, mode, 'DP-1'), { file: '/l.jpg', mode: 'zoom' });
+    assert.equal(resolveEntry({ dark: null, ...flat } as any, mode, 'DP-1'), null);
+    assert.equal(resolveEntry({ light: 'x', default: '/flat.jpg' } as any, mode, null), null);
+  }
+});
 test('resolveEntry: legacy config resolves identically in both modes', () => {
   for (const mode of ['light', 'dark'] as const) {
     assert.deepEqual(resolveEntry(LEGACY, mode, 'DP-1'), { file: '/a.jpg', mode: 'fill' });
@@ -161,11 +170,62 @@ test('toV2: legacy copied into both modes, no shared objects', () => {
   assert.notEqual(out.light!.monitors, LEGACY.monitors);
   assert.deepEqual(toV2({}), { light: {}, dark: {} });
 });
-test('toV2: v2 kept, other keys preserved, malformed blocks dropped', () => {
+test('toV2: v2 kept, other keys preserved, malformed blocks become {}', () => {
   assert.deepEqual(toV2(V2), V2);
   assert.notEqual(toV2(V2).light, V2.light);
   assert.deepEqual(toV2({ light: { default: '/a.jpg' }, x: 1 } as any), { light: { default: '/a.jpg' }, x: 1 });
-  assert.deepEqual(toV2({ light: 'x', dark: { default: '/n.jpg' } } as any), { dark: { default: '/n.jpg' } });
+  assert.deepEqual(toV2({ light: 'x', dark: { default: '/n.jpg' } } as any), { light: {}, dark: { default: '/n.jpg' } });
+  const nul = toV2({ dark: null } as any);
+  assert.deepEqual(nul, { dark: {} });
+  assert.equal(isV2(nul), true);
+});
+test('toV2: mixed shape drops the top-level flat keys', () => {
+  const out = toV2({ light: 'x', default: '/flat.jpg' } as any);
+  assert.deepEqual(out, { light: {} });
+  assert.equal(isV2(out), true);
+  assert.deepEqual(toV2({ dark: { default: '/n.jpg' }, default: '/flat.jpg', monitors: { 'DP-1': { file: '/f.jpg' } } } as any),
+    { dark: { default: '/n.jpg' } });
+});
+test('toV2: own __proto__ keys kept as data', () => {
+  const legacy = parseConfig('{"monitors":{"__proto__":{"file":"/p.jpg"},"DP-1":{"file":"/a.jpg"}}}');
+  const out = toV2(legacy);
+  for (const m of ['light', 'dark'] as const) {
+    assert.deepEqual(Object.keys(out[m]!.monitors!), ['__proto__', 'DP-1']);
+    assert.equal(Object.getPrototypeOf(out[m]!.monitors), Object.prototype);
+    assert.deepEqual(resolveEntry(out, m, '__proto__'), { file: '/p.jpg', mode: 'zoom' });
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(out)).dark.monitors.__proto__, { file: '/p.jpg' });
+  const v2 = toV2(parseConfig('{"light":{"__proto__":1,"default":"/d.jpg"},"__proto__":2}'));
+  assert.equal(Object.hasOwn(v2, '__proto__'), true);
+  assert.equal(Object.hasOwn(v2.light!, '__proto__'), true);
+});
+
+// Configs whose resolution toV2 must preserve. Built via JSON so `__proto__` is an own key.
+const FIXTURES: string[] = [
+  '{}', JSON.stringify(V2), JSON.stringify(LEGACY),
+  '{"dark":null}', '{"light":"x","default":"/flat.jpg"}',
+  '{"light":{"default":"/l.jpg"},"default":"/flat.jpg","monitors":{"DP-1":{"file":"/f.jpg"}}}',
+  '{"dark":{"monitors":{"DP-1":{"file":"/d.jpg","mode":"constructor"}}},"monitors":{"HDMI-1":{"file":"/f.jpg"}}}',
+  '{"light":[1],"dark":{"default":{"file":"/n.jpg","mode":"fit"},"monitors":"x"}}',
+  '{"default":{"file":"/d.jpg","mode":"toString"},"monitors":{"DP-1":null,"HDMI-1":{"file":""}}}',
+  '{"monitors":{"__proto__":{"file":"/p.jpg"},"eDP-1":{"file":"/e.jpg","mode":"center"}}}',
+  '{"light":{"monitors":{"__proto__":{"file":"/p.jpg"}}},"dark":{"default":"/n.jpg"}}',
+];
+const CONNECTORS = ['DP-1', 'HDMI-1', 'eDP-1', '__proto__', 'constructor', null];
+test('toV2: output is v2 and resolves as the input, in both modes, for every connector', () => {
+  for (const text of FIXTURES) {
+    const cfg = parseConfig(text);
+    const out = toV2(cfg);
+    const reread = parseConfig(JSON.stringify(out));
+    assert.equal(isV2(out), true, text);
+    for (const mode of ['light', 'dark'] as const)
+      for (const c of CONNECTORS) {
+        const want = resolveEntry(cfg, mode, c);
+        assert.deepEqual(resolveEntry(out, mode, c), want, `${text} ${mode} ${c}`);
+        assert.deepEqual(resolveEntry(reread, mode, c), want, `${text} ${mode} ${c} (JSON)`);
+      }
+    assert.deepEqual(toV2(out), out, `${text} idempotent`);
+  }
 });
 
 test('setMonitorEntry: v2 input, sets only the target mode', () => {

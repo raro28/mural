@@ -27,7 +27,7 @@ test('resolveWithOrigin: legacy entries are explicit in both modes', () => {
 });
 test('resolveWithOrigin: entry always equals resolveEntry', () => {
   const cfgs: Config[] = [
-    V2, LEGACY, {}, { light: {}, dark: {} },
+    V2, LEGACY, {}, { light: {}, dark: {} }, { default: '/flat.jpg', light: {} } as any,
     { light: { monitors: { 'DP-1': { file: '/l.jpg' } } }, dark: { default: '/night.jpg' } },
     { light: 'x', dark: { default: '/night.jpg' } } as any,
     { light: { default: '', monitors: { 'DP-1': { file: '' } } }, dark: { default: { mode: 'fit' }, monitors: { 'DP-1': { file: '/d.jpg' } } } } as any,

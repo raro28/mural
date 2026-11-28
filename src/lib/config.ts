@@ -96,16 +96,19 @@ export function connectorsOf(cfg: Config): string[] {
   return [...out];
 }
 
-/** The config in v2 shape. Legacy input is copied into both `light` and `dark`;
- *  v2 input keeps its other keys, and a non-object block is dropped. */
+/** The config in v2 shape; the result always satisfies isV2 and resolves as the input.
+ *  Legacy input is copied into both `light` and `dark`. v2 input keeps its other keys,
+ *  drops top-level `default`/`monitors` (ignored once a block exists), and a non-object
+ *  block becomes {}. */
 export function toV2(cfg: Config): ConfigV2 {
   if (!isV2(cfg)) return { light: copyBlock(cfg), dark: copyBlock(cfg) };
-  const out: ConfigV2 = { ...cfg };
+  const out: ConfigV2 & ModeConfig = { ...cfg };
+  delete out.default;
+  delete out.monitors;
   for (const m of ['light', 'dark'] as const) {
     if (!(m in cfg)) continue;
     const b: unknown = cfg[m];
-    if (isObject(b)) out[m] = copyBlock(b as ModeConfig);
-    else delete out[m];
+    out[m] = isObject(b) ? copyBlock(b as ModeConfig) : {};
   }
   return out;
 }
@@ -130,14 +133,12 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
-/** Copy a block so the two modes of a converted legacy config share no objects. */
+/** Copy a block so the two modes of a converted legacy config share no objects.
+ *  Spread and fromEntries define own keys, so a JSON `__proto__` connector is kept as data. */
 function copyBlock(b: ModeConfig): ModeConfig {
   const out: ModeConfig = { ...b };
-  if (isObject(b.monitors)) {
-    const monitors: Record<string, MonitorEntry> = {};
-    for (const [c, e] of Object.entries(b.monitors)) monitors[c] = isObject(e) ? { ...e } : e;
-    out.monitors = monitors;
-  }
+  if (isObject(b.monitors))
+    out.monitors = Object.fromEntries(Object.entries(b.monitors).map(([c, e]) => [c, isObject(e) ? { ...e } : e]));
   if (isObject(b.default)) out.default = { ...b.default };
   return out;
 }

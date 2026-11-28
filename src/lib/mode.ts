@@ -6,10 +6,10 @@ const STYLE: Record<Mode, number> = { zoom: 5, fill: 4, fit: 3, center: 2 };
 
 /** Background-style value for a mode string; unknown/undefined -> zoom (5). */
 export function modeToStyle(mode: string | undefined): number {
-  return STYLE[mode as Mode] ?? STYLE.zoom;
+  return STYLE[normalizeMode(mode)];
 }
 
-/** A valid Mode for a string; unknown/undefined -> 'zoom'. */
+/** A valid Mode for a string; unknown/undefined (incl. inherited keys) -> 'zoom'. */
 export function normalizeMode(mode: string | undefined): Mode {
-  return mode !== undefined && mode in STYLE ? (mode as Mode) : 'zoom';
+  return mode !== undefined && Object.hasOwn(STYLE, mode) ? (mode as Mode) : 'zoom';
 }
