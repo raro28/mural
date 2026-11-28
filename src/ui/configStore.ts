@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {
-  parseConfig, setMonitorEntry, type Config,
+  parseConfig, setMonitorEntry, type ColorMode, type Config,
 } from '../lib/config.js';
 import type { Mode } from '../lib/mode.js';
 
@@ -42,8 +42,9 @@ export class ConfigStore {
     );
   }
 
-  setMonitor(connector: string, file: string, mode: Mode): void {
-    this.write(setMonitorEntry(this.read(), connector, file, mode));
+  /** Set <colorMode>.monitors[connector]; always writes the v2 shape. */
+  setMonitor(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): void {
+    this.write(setMonitorEntry(this.read(), colorMode, connector, file, fitMode));
   }
 
   watch(onChange: () => void): void {
