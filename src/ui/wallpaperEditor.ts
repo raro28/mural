@@ -83,7 +83,9 @@ export const WallpaperEditor = GObject.registerClass(
       if (this._mode === undefined) this._mode = systemColorMode();
 
       // Shown while config.json exists but cannot be read or parsed; editing is off then.
-      this.banner = new Adw.Banner({ use_markup: false });
+      // An unrevealed banner is still a box child that takes one `spacing`: hide it with `revealed`.
+      this.banner = new Adw.Banner({ use_markup: false, visible: false });
+      this.banner.bind_property('revealed', this.banner, 'visible', GObject.BindingFlags.SYNC_CREATE);
       this.append(this.banner);
 
       this.toggle = newModeToggle(this);
