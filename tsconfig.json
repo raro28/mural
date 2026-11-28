@@ -4,6 +4,7 @@
     "module": "ES2022",
     "moduleResolution": "bundler",
     "strict": true,
+    "useDefineForClassFields": false,
     "noEmit": true,
     "skipLibCheck": true,
     "types": [],
