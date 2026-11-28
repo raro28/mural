@@ -1,4 +1,4 @@
-import type Adw from 'gi://Adw';
+import Adw from 'gi://Adw';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
@@ -30,11 +30,13 @@ function isColorMode(v: unknown): v is ColorMode {
  * Property `mode` ('light' | 'dark', notify, bindable): the block being edited; initially
  * the system color-scheme. Property `show-mode-toggle` (default true): show the built-in
  * toggle; set false when the host drives `mode` (e.g. bind its own `newModeToggle(editor)`).
+ * Property `config-error` (read-only string, notify): why config.json cannot be edited (it
+ * exists but cannot be read or parsed), else null; a banner shows it and writes are refused.
  * Signal `entry-written` (colorMode, connector, file, fitMode) after each write.
- * Holds tiles and watches the config, monitors, and window focus only while realized (unrealize runs on
- * window close, before GC, so no JS vfunc runs during finalization).
- * Property backing fields are `declare`d: construct-time setters run inside super(), and a
- * defined field would reset them afterwards under [[Define]] class-field semantics.
+ * Holds tiles and watches the config, monitors, and window focus only while realized
+ * (unrealize runs on window close, before GC, so no JS vfunc runs during finalization).
+ * Writable-property backing fields are `declare`d: construct-time setters run inside
+ * super(), and a defined field would reset them afterwards under [[Define]] semantics.
  */
 export const WallpaperEditor = GObject.registerClass(
   {
@@ -47,6 +49,10 @@ export const WallpaperEditor = GObject.registerClass(
       'show-mode-toggle': GObject.ParamSpec.boolean(
         'show-mode-toggle', 'Show mode toggle', 'Show the built-in Light/Dark toggle',
         GObject.ParamFlags.READWRITE, true,
+      ),
+      'config-error': GObject.ParamSpec.string(
+        'config-error', 'Config error', 'Why config.json cannot be edited, or null',
+        GObject.ParamFlags.READABLE | GObject.ParamFlags.EXPLICIT_NOTIFY, null,
       ),
     },
     Signals: {
@@ -63,7 +69,9 @@ export const WallpaperEditor = GObject.registerClass(
     private readonly model = new MonitorModel();
     private readonly cache = new ThumbnailCache();
     private readonly arrangement: ArrangementView;
+    private readonly banner: Adw.Banner;
     private readonly tiles = new Map<string, MonitorTile>();
+    private _configError: string | null = null; // backs `config-error`; set only after construction
     private win: Gtk.Window | null = null;
     private rootSig = 0;
     private live = false;
@@ -73,6 +81,10 @@ export const WallpaperEditor = GObject.registerClass(
       const props = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
       super({ orientation: Gtk.Orientation.VERTICAL, spacing: 12, ...props });
       if (this._mode === undefined) this._mode = systemColorMode();
+
+      // Shown while config.json exists but cannot be read or parsed; editing is off then.
+      this.banner = new Adw.Banner({ use_markup: false });
+      this.append(this.banner);
 
       this.toggle = newModeToggle(this);
       this.toggle.set_visible(this.show_mode_toggle);
@@ -102,6 +114,10 @@ export const WallpaperEditor = GObject.registerClass(
       this._showModeToggle = v;
       this.toggle?.set_visible(v); // unset while construct-time properties are applied
       this.notify('show-mode-toggle');
+    }
+
+    get config_error(): string | null {
+      return this._configError;
     }
 
     vfunc_realize(): void {
@@ -153,11 +169,20 @@ export const WallpaperEditor = GObject.registerClass(
     }
 
     private resolved(colorMode: ColorMode, connector: string) {
-      return resolveWithOrigin(this.store.read(), colorMode, connector)?.entry ?? null;
+      return resolveWithOrigin(this.store.read().config ?? {}, colorMode, connector)?.entry ?? null;
     }
 
     private refresh(): void {
-      const cfg = this.store.read();
+      const { config, error } = this.store.read();
+      if (error !== this._configError) {
+        this._configError = error;
+        this.banner.set_title(error ? `${error}. Fix or remove the file to edit wallpapers.` : '');
+        this.banner.set_revealed(error !== null);
+        this.notify('config-error');
+      }
+      // An unusable file paints nothing in the reader either: tiles show it as unset.
+      const cfg = config ?? {};
+      this.arrangement.set_sensitive(error === null);
       for (const [connector, tile] of this.tiles) {
         const r = resolveWithOrigin(cfg, this.mode, connector);
         tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode));
@@ -166,9 +191,11 @@ export const WallpaperEditor = GObject.registerClass(
     }
 
     private write(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): void {
-      this.store.setMonitor(colorMode, connector, file, fitMode);
-      // signal_emit_by_name: @girs 5.x types emit() with the parent class's signals only.
-      GObject.signal_emit_by_name(this, 'entry-written', colorMode, connector, file, fitMode);
+      // Refused (nothing written) while config.json cannot be read or parsed; refresh shows why.
+      if (this.store.setMonitor(colorMode, connector, file, fitMode)) {
+        // signal_emit_by_name: @girs 5.x types emit() with the parent class's signals only.
+        GObject.signal_emit_by_name(this, 'entry-written', colorMode, connector, file, fitMode);
+      }
       this.refresh();
     }
 

@@ -54,6 +54,10 @@ and Mural (writer, standalone).
 - Writers write v2 only. `setMonitorEntry(cfg, mode, connector, file, fitMode)` returns
   `toV2(cfg)` with that one entry set; `toV2` copies a legacy config into both blocks.
 - Parsing is tolerant: invalid JSON, a non-object block, `monitors` or entry reads as unset.
+- Mural writes only when `config.json` is missing (an empty config) or holds a JSON object.
+  A file it cannot read, or that is not valid UTF-8 JSON holding an object, is left untouched;
+  the editor reports it (`config-error`, a banner) and refuses edits until the file is fixed
+  or removed.
 
 `src/lib/config.ts` and `src/lib/mode.ts` (+ tests) are **byte-identical copies** of
 per-monitor-wallpaper's `src/lib/{config,mode}.ts`, currently from its commit `715e3bf`.

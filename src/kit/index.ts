@@ -1,6 +1,7 @@
 // Mural kit: the reusable pieces of Mural for embedding in another GJS GTK4 program
 // (e.g. a GNOME Shell extension's prefs). Bundle with esbuild, `gi://*` external.
 export * from '../lib/config.js';
+export * from '../lib/configFile.js';
 export * from '../lib/mode.js';
 export * from '../lib/origin.js';
 export * from '../lib/layout.js';

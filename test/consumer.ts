@@ -13,6 +13,7 @@ GObject.signal_connect(editor, 'entry-written',
   (_e: WallpaperEditor, mode: ColorMode, connector: string, file: string, fit: string) => {
     void [mode, connector, file, fit];
   });
+editor.connect('notify::config-error', () => void editor.config_error);
 
 const hostToggle = newModeToggle();
 const hosted = new WallpaperEditor({ mode: 'dark', show_mode_toggle: false });

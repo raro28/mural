@@ -40,15 +40,17 @@ These rules bind your replies and any document you write or edit, equally.
   throwaway `HOME` and `XDG_RUNTIME_DIR`, taking screenshots over
   `org.gnome.Shell.Screenshot`. Screenshot and `Eval` need unsafe mode in the nested shell
   (a test-only extension that sets `global.context.unsafe_mode = true`).
-- Pure logic (`src/lib/*`: config, mode, layout, origin) is **node-testable**. Keep it pure
-  and test it.
+- Pure logic (`src/lib/*`: config, configFile, mode, layout, origin) is **node-testable**.
+  Keep it pure and test it.
 
 ## Architecture
 
 - `src/lib/` — pure, no `gi://`: `config` + `mode` (verbatim copies from
   per-monitor-wallpaper; see SEED), `origin` (resolved entry + which fallback step supplied
-  it, badge text), `layout` (to-scale arrangement).
-- `src/ui/` — GTK units: `configStore` (tolerant RMW of `config.json` + directory watch),
+  it, badge text), `layout` (to-scale arrangement), `configFile` (missing vs unusable
+  `config.json`; the text to write, or a refusal).
+- `src/ui/` — GTK units: `configStore` (tolerant RMW of `config.json`, refused while the
+  file is unusable, + directory watch),
   `monitorModel` (`Gdk.Display.get_monitors()`), `thumbnailCache` (Glycin decode, Gdk
   fallback), `monitorTile`, `arrangement`, `wallpaperEditor` (Light/Dark toggle +
   arrangement + pick/write), `modeToggle` (`newModeToggle`), `colorScheme` (system mode),
@@ -76,9 +78,10 @@ external). `package.json` `exports`: `.` → `src/kit/index.ts`; `./config`, `./
 libs (no `gi://`, safe inside gnome-shell). No `prepare` script, so the git install needs no
 devDeps. Requires the Glycin typelibs (`gi://Gly`, `gi://GlyGtk4`) at runtime.
 
-Exports: everything from `lib/config`, `lib/mode`, `lib/origin`, `lib/layout`; `ConfigStore`,
-`MonitorModel`, `ThumbnailCache`, `MonitorTile`, `ArrangementView`, `WallpaperEditor`
-(+ `WallpaperEditorParams`), `newModeToggle`, `systemColorMode`, `freeTypeName`.
+Exports: everything from `lib/config`, `lib/configFile`, `lib/mode`, `lib/origin`,
+`lib/layout`; `ConfigStore`, `MonitorModel`, `ThumbnailCache`, `MonitorTile`,
+`ArrangementView`, `WallpaperEditor` (+ `WallpaperEditorParams`), `newModeToggle`,
+`systemColorMode`, `freeTypeName`.
 
 `WallpaperEditor` (a vertical `Gtk.Box`):
 - `new WallpaperEditor({ mode?: 'light' | 'dark', show_mode_toggle?: boolean,
@@ -88,6 +91,9 @@ Exports: everything from `lib/config`, `lib/mode`, `lib/origin`, `lib/layout`; `
 - Property `show-mode-toggle` (boolean, read/write, default `true`): shows the built-in
   Light/Dark toggle. Set `false` when the host drives `mode`, e.g.
   `editor.bind_property('mode', hostToggle, 'active-name', BIDIRECTIONAL | SYNC_CREATE)`.
+- Property `config-error` (string or null, read-only, `notify::config-error`): set while
+  `config.json` exists but cannot be read or parsed as a JSON object. The editor then shows
+  it in an `Adw.Banner`, makes the arrangement insensitive, and writes nothing.
 - `newModeToggle(editor?)` returns the same Light/Dark `Adw.ToggleGroup` (names `light` /
   `dark`), bound both ways to `editor.mode` when given.
 - Signal `entry-written(colorMode, connector, file, fitMode)` after each write. Connect with

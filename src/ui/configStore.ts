@@ -1,11 +1,10 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {
-  parseConfig, setMonitorEntry, type ColorMode, type Config,
-} from '../lib/config.js';
+import type { ColorMode } from '../lib/config.js';
+import { configState, monitorEntryText, type ConfigState } from '../lib/configFile.js';
 import type { Mode } from '../lib/mode.js';
 
-declare const TextDecoder: new (encoding?: string) => { decode(input?: Uint8Array): string };
+declare const TextDecoder: new (encoding?: string, options?: { fatal?: boolean }) => { decode(input?: Uint8Array): string };
 declare const TextEncoder: new () => { encode(input: string): Uint8Array };
 
 export class ConfigStore {
@@ -19,32 +18,42 @@ export class ConfigStore {
     GLib.mkdir_with_parents(this.configDir, 0o755);
   }
 
-  read(): Config {
+  /** The config, or an error when config.json exists but cannot be read or parsed. */
+  read(): ConfigState {
+    let bytes: Uint8Array;
     try {
-      const [ok, bytes] = GLib.file_get_contents(this.configPath);
-      if (!ok) return {};
-      return parseConfig(new TextDecoder().decode(bytes));
-    } catch {
-      return {};
+      bytes = GLib.file_get_contents(this.configPath)[1];
+    } catch (e) {
+      if (e instanceof GLib.Error && e.matches(GLib.file_error_quark(), GLib.FileError.NOENT))
+        return configState(null);
+      const msg = String((e as Error).message ?? e); // "Failed to open file “…”: <reason>"
+      const i = msg.lastIndexOf(': ');
+      return { config: null, error: `config.json cannot be read (${i < 0 ? msg : msg.slice(i + 2)})` };
     }
+    let text: string;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      return { config: null, error: 'config.json is not valid UTF-8' };
+    }
+    return configState(text);
   }
 
-  private write(cfg: Config): void {
-    const file = Gio.File.new_for_path(this.configPath);
-    const text = JSON.stringify(cfg, null, 2) + '\n';
-    // Atomic replace: temp + rename, handled by Gio replace_contents with etag/backup off.
-    file.replace_contents(
+  /** Set <colorMode>.monitors[connector]; always writes the v2 shape. Returns false, writing
+   *  nothing, when read() reports an error. */
+  setMonitor(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): boolean {
+    const text = monitorEntryText(this.read(), colorMode, connector, file, fitMode);
+    if (text === null) return false;
+    // replace_contents (no etag, no backup): a regular file is replaced atomically (temp file
+    // + rename, mode kept); a symlinked or hard-linked file is rewritten in place.
+    Gio.File.new_for_path(this.configPath).replace_contents(
       new TextEncoder().encode(text),
       null,
       false,
       Gio.FileCreateFlags.NONE,
       null,
     );
-  }
-
-  /** Set <colorMode>.monitors[connector]; always writes the v2 shape. */
-  setMonitor(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): void {
-    this.write(setMonitorEntry(this.read(), colorMode, connector, file, fitMode));
+    return true;
   }
 
   watch(onChange: () => void): void {
