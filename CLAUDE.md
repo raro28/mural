@@ -93,7 +93,8 @@ Exports: everything from `lib/config`, `lib/configFile`, `lib/mode`, `lib/origin
   Light/Dark toggle. Set `false` when the host drives `mode`, e.g.
   `editor.bind_property('mode', hostToggle, 'active-name', BIDIRECTIONAL | SYNC_CREATE)`.
 - Property `config-error` (string or null, read-only, `notify::config-error`): set while
-  `config.json` exists but cannot be read or parsed as a JSON object. The editor then shows
+  `config.json` has content (not 0 bytes) that cannot be read or parsed as a JSON object (a
+  leading UTF-8 BOM is ignored). The editor then shows
   it in an `Adw.Banner`, makes the arrangement insensitive, and writes nothing.
 - `newModeToggle(editor?)` returns the same Light/Dark `Adw.ToggleGroup` (names `light` /
   `dark`), bound both ways to `editor.mode` when given.
@@ -103,6 +104,13 @@ Exports: everything from `lib/config`, `lib/configFile`, `lib/mode`, `lib/origin
 - Starts its config/monitor/focus watchers and builds its tiles on realize; on unrealize stops
   the watchers and tears the tiles down (`MonitorTile.teardown()`: drops callbacks, click
   gesture, action group). The file dialog's parent is the widget's root window, if any.
+
+Embed `WallpaperEditor`; it does its own teardown. `ArrangementView` and `MonitorTile` are
+exported too, but used directly they need teardown before the window closes:
+`view.setContent([], new Map())`, then `tile.teardown()` for each tile. Otherwise the tiles
+stay parented to the finalized view and outlive the window (verified with a
+consumer probe: no teardown leaves the tile alive and GTK warns "Finalizing
+MuralArrangementView ... still has children left").
 
 Embedding rules (keep them when changing `src/ui/`):
 - **GTypeNames** go through `freeTypeName('MuralX')` (the name if free, else `MuralX_N`):

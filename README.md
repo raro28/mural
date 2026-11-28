@@ -17,7 +17,7 @@ is not a shell extension. App-id `dev.muy.Mural`.
   fit-mode (`Zoom`, `Fill`, `Fit`, `Center`). Every change is written immediately; edits made
   to the file by other programs show up live. If the file exists but cannot be read or is not
   a valid JSON object, Mural says so in a banner and changes nothing until it is fixed or
-  removed.
+  removed. An empty file counts as an empty config, and a leading UTF-8 BOM is ignored.
 - A dimmed monitor with a badge has no image of its own for the edited style and shows what the
   reader falls back to: `Default` (this style's default), `From Light` / `From Dark` (this
   monitor's image in the other style), `Light default` / `Dark default`, or `Not set`.
@@ -64,6 +64,11 @@ const hosted = new WallpaperEditor({ show_mode_toggle: false });
 hosted.bind_property('mode', hostToggle, 'active-name',
   GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE);
 ```
+
+Embed `WallpaperEditor`: it tears down its tiles itself when it is unrealized (window close).
+`ArrangementView` and `MonitorTile` are also exported, but used directly they need teardown
+before the window closes: `view.setContent([], new Map())` and `tile.teardown()` for each
+tile. Without it the tiles stay parented to the view and outlive the window.
 
 Bundle with esbuild (`--external:gi://*`). `mural/config` and `mural/mode` expose the pure
 config logic without any `gi://` import. API and embedding rules: `CLAUDE.md` → Kit.
