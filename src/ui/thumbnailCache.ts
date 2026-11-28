@@ -15,7 +15,7 @@ export class ThumbnailCache {
   /** Decode an image to a Gdk.Texture, cached by path + mtime. null on failure. */
   texture(path: string): Gdk.Texture | null {
     const file = Gio.File.new_for_path(path);
-    let mtime = 0;
+    let mtime: number;
     try {
       const info = file.query_info('time::modified', Gio.FileQueryInfoFlags.NONE, null);
       mtime = info.get_attribute_uint64('time::modified');
