@@ -93,26 +93,17 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
   TS sources by the consumer's esbuild. Mural's own window uses the same `WallpaperEditor`.
   The kit must not assume an `Adw.Application` or a main window, and must tolerate being
   bundled more than once into one process (unique GTypeNames).
-- **Packaging:** ship a **prebuilt** esbuild bundle. The mural repo's CI produces a release
-  tarball (`mural.js` + `dev.muy.Mural.desktop` + icon + metainfo + man page + `mural`
-  launcher).
-  - Install layout: `/usr/bin/mural` → `exec gjs -m /usr/share/mural/mural.js`; desktop, icon
-    (`hicolor/scalable/apps/dev.muy.Mural.svg`), metainfo under standard dirs.
-  - `Requires`: `gjs`, `gtk4`, `libadwaita`, glycin loaders, GI typelibs.
-  - **Release order:** Mural 2.0.0 requires per-monitor-wallpaper >= 3.0.0 (it writes only
-    the v2 shape, which older readers do not read). Release per-monitor-wallpaper 3.0.0
-    first. WIP: the Mural spec's `Requires`/`Conflicts` on
-    `gnome-shell-extension-per-monitor-wallpaper` are set in rpm-specs later.
-- **RPM `.spec` location:** the spec lives in the **rpm-specs repo**
-  (`~/Projects/rpm-specs/apps/mural/mural.spec`), built in COPR raro28/wdm (chroots
-  fedora-44 and fedora-45). It consumes the release tarball as `Source0`, installs the files,
-  and `%check`s with `desktop-file-validate` + `appstreamcli validate`. The spec stays thin;
-  `rpmlint` 0/0 gate.
+- **Release artifact:** a **prebuilt** esbuild bundle. CI produces a release tarball
+  (`mural.js` + `dev.muy.Mural.desktop` + icon + metainfo + man page + `bin/mural` launcher,
+  which runs `gjs -m /usr/share/mural/mural.js`).
+  - Runtime needs: `gjs`, GTK 4, libadwaita, the Glycin typelibs (`Gly`, `GlyGtk4`) and
+    image loaders.
+  - Mural 2.0.0 writes only the v2 shape, which per-monitor-wallpaper reads from 3.0.0 on;
+    older readers do not read it.
 - **Name:** Mural. Repo + binary `mural`, display name "Mural".
 - **App-id / desktop / metainfo:** `dev.muy.Mural` (namespace `dev.muy.*`, domain muy.dev).
 - **Host / target:** Fedora 45, GNOME 51.1, GTK 4.24, libadwaita 1.10, gjs 1.90.
-- **Distribution:** RPM (`.spec` per the operator's rpm-specs conventions). Flatpak possible
-  later, not committed.
+- **Distribution:** GitHub release tarball. Flatpak possible later, not committed.
 - **Visibility:** public repo (github.com/raro28/mural).
 
 ## Future (desirable, deferred)
@@ -123,6 +114,5 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
 
 ## Status
 
-1.0.2 released (flat config). 2.0.0 (light/dark config v2 + kit) is WIP on `feat/light-dark`
-until merged and tagged; it ships after per-monitor-wallpaper 3.0.0 (Packaging → Release
-order).
+2.0.0 released (light/dark config v2 + kit). It needs per-monitor-wallpaper >= 3.0.0 to paint
+the config it writes.

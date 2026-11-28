@@ -9,6 +9,19 @@ GNOME Shell extension (3.0.0 or later; or any reader of that format).
 Mural is an ordinary GTK app that only reads monitor geometry and writes the config file. It
 is not a shell extension. App-id `dev.muy.Mural`.
 
+![Mural, light style](docs/screenshots/main-light.png)
+![Mural, dark style](docs/screenshots/main-dark.png)
+
+## Requires / Works with
+
+| | Role | Required |
+|---|---|---|
+| gjs, GTK 4, libadwaita | runs the app | yes |
+| Glycin (`gi://Gly`, `gi://GlyGtk4`) | decodes the thumbnails; also needed by the embedded kit | yes |
+| [`per-monitor-wallpaper`](https://github.com/raro28/per-monitor-wallpaper) >= 3.0.0 | paints the config Mural >= 2.0.0 writes (`light`/`dark` blocks); earlier versions read only the flat shape. Any other reader of the format works | optional |
+| `gnome-control-center` | the "Open Display Settings" button, shown only when it is installed | optional |
+| [`user-theme-sync`](https://github.com/raro28/user-theme-sync) | embeds Mural's editor (kit) in its preferences; needs no Mural app at runtime | optional |
+
 ## Using it
 
 - The **Light / Dark** toggle in the header bar selects which style you are editing. It starts

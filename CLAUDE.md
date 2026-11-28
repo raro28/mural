@@ -69,7 +69,8 @@ npm run build    # esbuild src/mural.ts -> dist/mural.js (ESM, gi://* external)
 ```
 
 CI: `.github/workflows/ci.yml` runs those four on pull requests and pushes to `main`;
-`release.yml` runs them on `v*` tags, then `scripts/package.sh` builds the release tarball.
+`release.yml` runs them on `v*` tags, then `scripts/package.sh` builds the release tarball
+(`mural.js`, `bin/mural` launcher, desktop file, icon, metainfo, man page).
 
 ## Kit (library use)
 
@@ -148,22 +149,6 @@ Specs and plans under `docs/superpowers/` **are committed** in this repo.
   correctness is not global correctness.
 - **Style:** terse and factual in code, comments, and commits. Match the surrounding file's
   brevity and idiom. Keep edits minimal.
-
-## Packaging (RPM)
-
-Mural ships as an RPM. Spec conventions (from the operator's rpm-specs):
-
-- Bump `Release` for a packaging change; bump `Version` only when the app's version changes.
-- `%autosetup -p1` when a `PatchN:` is present.
-- `%changelog`: escape macros as `%%`; entry header
-  `* Day Mon DD YYYY Name <email> - VERSION-RELEASE`.
-- `rpmlint` must report **0 errors, 0 warnings**; build in a clean chroot
-  (`mock -r fedora-$(rpm -E %fedora)-x86_64`; COPR builds fedora-44 and fedora-45).
-- Ship a `.desktop` (`dev.muy.Mural.desktop`) and AppStream metainfo; validate with
-  `desktop-file-validate` and `appstreamcli validate`.
-- **Release order:** Mural 2.0.0 requires per-monitor-wallpaper >= 3.0.0; release that first.
-  WIP: the spec's `Requires`/`Conflicts` on `gnome-shell-extension-per-monitor-wallpaper`
-  are set in rpm-specs later (SEED → Packaging).
 
 ## Environment
 
