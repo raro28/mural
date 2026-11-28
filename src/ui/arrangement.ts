@@ -1,10 +1,11 @@
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import type { Arrangement } from '../lib/layout.js';
+import { freeTypeName } from './gtype.js';
 import type { MonitorTile } from './monitorTile.js';
 
 export const ArrangementView = GObject.registerClass(
-  { GTypeName: 'MuralArrangementView' },
+  { GTypeName: freeTypeName('MuralArrangementView') },
   class extends Gtk.Fixed {
     constructor() {
       super();

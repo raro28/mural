@@ -4,6 +4,16 @@
   "description": "Per-monitor wallpaper editor (GTK4/libadwaita)",
   "type": "module",
   "private": true,
+  "exports": {
+    ".": "./src/kit/index.ts",
+    "./config": "./src/lib/config.ts",
+    "./mode": "./src/lib/mode.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "tsconfig.json"
+  ],
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "esbuild src/mural.ts --bundle --format=esm --outfile=dist/mural.js '--external:gi://*'",

@@ -7,6 +7,7 @@ import type { Mode } from '../lib/mode.js';
 import { inheritance, resolveWithOrigin } from '../lib/origin.js';
 import { ArrangementView } from './arrangement.js';
 import { systemColorMode } from './colorScheme.js';
+import { freeTypeName } from './gtype.js';
 import { ConfigStore } from './configStore.js';
 import { MonitorModel } from './monitorModel.js';
 import { MonitorTile } from './monitorTile.js';
@@ -28,11 +29,12 @@ function isColorMode(v: unknown): v is ColorMode {
  * Light/Dark mode toggle + to-scale monitor arrangement over the config file.
  * Property `edit-mode` ('light' | 'dark'): the block being edited; initially the system
  * color-scheme. Signal `entry-written` (colorMode, connector, file, fitMode) after each
- * write. Watches the config, monitors, and window focus only while rooted.
+ * write. Watches the config, monitors, and window focus only while realized (unrealize
+ * runs on window close, before GC, so no JS vfunc runs during finalization).
  */
 export const WallpaperEditor = GObject.registerClass(
   {
-    GTypeName: 'MuralWallpaperEditor',
+    GTypeName: freeTypeName('MuralWallpaperEditor'),
     Properties: {
       'edit-mode': GObject.ParamSpec.string(
         'edit-mode', 'Edit mode', 'Color-scheme block being edited: light or dark',
@@ -56,7 +58,7 @@ export const WallpaperEditor = GObject.registerClass(
     private readonly tiles = new Map<string, MonitorTile>();
     private win: Gtk.Window | null = null;
     private rootSig = 0;
-    private rooted = false;
+    private live = false;
 
     constructor(params: WallpaperEditorParams = {}) {
       const { inlineToggle = true, ...props } = params;
@@ -94,31 +96,31 @@ export const WallpaperEditor = GObject.registerClass(
       // Unset during construct-time property init (before the toggle exists).
       this.modeToggle?.set_active_name(v);
       this.notify('edit-mode');
-      if (this.rooted) this.refresh();
+      if (this.live) this.refresh();
     }
 
-    vfunc_root(): void {
-      super.vfunc_root();
+    vfunc_realize(): void {
+      super.vfunc_realize();
       const root = this.get_root();
       this.win = root instanceof Gtk.Window ? root : null;
       // Re-read on focus: covers edits missed while the watcher was off.
       this.rootSig = this.win?.connect('notify::is-active', () => {
         if (this.win?.is_active) this.refresh();
       }) ?? 0;
-      this.rooted = true;
+      this.live = true;
       this.store.watch(() => this.refresh());
       this.model.onChanged(() => this.rebuildAndRefresh());
       this.rebuildAndRefresh();
     }
 
-    vfunc_unroot(): void {
+    vfunc_unrealize(): void {
       this.store.stop();
       this.model.destroy();
       if (this.win && this.rootSig) this.win.disconnect(this.rootSig);
       this.win = null;
       this.rootSig = 0;
-      this.rooted = false;
-      super.vfunc_unroot();
+      this.live = false;
+      super.vfunc_unrealize();
     }
 
     private rebuildAndRefresh(): void {

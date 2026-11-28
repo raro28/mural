@@ -7,6 +7,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import { normalizeMode, type Mode } from '../lib/mode.js';
 import type { Inheritance } from '../lib/origin.js';
+import { freeTypeName } from './gtype.js';
 import type { ThumbnailCache } from './thumbnailCache.js';
 
 const MODES: Mode[] = ['zoom', 'fill', 'fit', 'center'];
@@ -15,7 +16,7 @@ const LABELS: Record<Mode, string> = { zoom: 'Zoom', fill: 'Fill', fit: 'Fit', c
 // Childless leaf painter: draws the (optional) texture with a rounded clip via
 // Gtk.Snapshot. No children -> no manual size-allocate needed.
 const ThumbnailArea = GObject.registerClass(
-  { GTypeName: 'MuralThumbnailArea' },
+  { GTypeName: freeTypeName('MuralThumbnailArea') },
   class extends Gtk.Widget {
     texture: Gdk.Texture | null = null;
     mode: Mode = 'zoom';
@@ -81,7 +82,7 @@ const ThumbnailArea = GObject.registerClass(
 // Composite tile: thumbnail + fit-mode chip + inheritance badge. Gtk.Overlay
 // positions the overlays via halign/valign, so no manual child allocation.
 export const MonitorTile = GObject.registerClass(
-  { GTypeName: 'MuralMonitorTile' },
+  { GTypeName: freeTypeName('MuralMonitorTile') },
   class extends Gtk.Overlay {
     connector: string;
     private cache: ThumbnailCache;

@@ -1,3 +1,6 @@
+// Ambient gi://Gly typings travel with this file so consumers bundling the kit type-check.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+/// <reference path="../types/glycin.d.ts" />
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import Gly from 'gi://Gly';
