@@ -1,4 +1,4 @@
-import { parseConfig, setMonitorEntry, type ColorMode, type Config } from './config.js';
+import { parseConfig, setMonitorEntry, type ColorMode, type Config, type ConfigV2 } from './config.js';
 import type { Mode } from './mode.js';
 
 /** A config file's content: a config to edit, or why the file must not be overwritten. */
@@ -26,6 +26,11 @@ export function configState(text: string | null): ConfigState {
 export function monitorEntryText(
   state: ConfigState, mode: ColorMode, connector: string, file: string, fitMode: Mode,
 ): string | null {
+  return editedText(state, (cfg) => setMonitorEntry(cfg, mode, connector, file, fitMode));
+}
+
+/** The file text of `edit(config)`, or null when the state refuses writes. */
+export function editedText(state: ConfigState, edit: (cfg: Config) => ConfigV2): string | null {
   if (state.config === null) return null;
-  return JSON.stringify(setMonitorEntry(state.config, mode, connector, file, fitMode), null, 2) + '\n';
+  return JSON.stringify(edit(state.config), null, 2) + '\n';
 }
