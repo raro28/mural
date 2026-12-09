@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import type { ColorMode } from '../lib/config.js';
-import { configState, monitorEntryText, type ConfigState } from '../lib/configFile.js';
+import { setMonitorEntry, type ColorMode, type Config, type ConfigV2 } from '../lib/config.js';
+import { configState, editedText, type ConfigState } from '../lib/configFile.js';
 import type { Mode } from '../lib/mode.js';
 
 declare const TextDecoder: new (encoding?: string, options?: { fatal?: boolean }) => { decode(input?: Uint8Array): string };
@@ -42,7 +42,13 @@ export class ConfigStore {
   /** Set <colorMode>.monitors[connector]; always writes the v2 shape. Returns false, writing
    *  nothing, when read() reports an error. */
   setMonitor(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): boolean {
-    const text = monitorEntryText(this.read(), colorMode, connector, file, fitMode);
+    return this.edit((cfg) => setMonitorEntry(cfg, colorMode, connector, file, fitMode));
+  }
+
+  /** Write `edit(config)` (tolerant read-modify-write). Returns false, writing nothing, when
+   *  read() reports an error. */
+  edit(edit: (cfg: Config) => ConfigV2): boolean {
+    const text = editedText(this.read(), edit);
     if (text === null) return false;
     // replace_contents (no etag, no backup): a regular file is replaced atomically (temp file
     // + rename, mode kept); a symlinked or hard-linked file is rewritten in place.

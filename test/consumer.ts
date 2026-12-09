@@ -2,7 +2,9 @@
 // a consumer's compiler settings, importing the package entries the way a dependent does.
 import Adw from 'gi://Adw';
 import GObject from 'gi://GObject';
-import { WallpaperEditor, newModeToggle, type ColorMode } from 'mural';
+import {
+  WallpaperEditor, clearDefault, newModeToggle, removeMonitorEntry, setDefault, type ColorMode,
+} from 'mural';
 import { parseConfig, resolveEntry } from 'mural/config';
 import { modeToStyle } from 'mural/mode';
 
@@ -22,3 +24,6 @@ hosted.bind_property('mode', hostToggle, 'active-name',
 
 const e = resolveEntry(parseConfig('{}'), 'light', 'DP-1');
 if (e) void modeToStyle(e.mode);
+
+const cfg = removeMonitorEntry(clearDefault(setDefault({}, 'dark', '/d.jpg', 'fit'), 'light'), 'dark', 'DP-1');
+void cfg.dark?.default;
