@@ -21,6 +21,15 @@
   <url type="bugtracker">https://github.com/raro28/mural/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.1.0" date="2026-12-09">
+      <description>
+        <p>
+          Set, change the fit mode of, or remove each style's default wallpaper, used by
+          monitors without their own picture. "Use Default" removes a monitor's own picture so
+          it inherits again.
+        </p>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-11-28">
       <description>
         <p>

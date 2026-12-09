@@ -2,11 +2,15 @@ import Adw from 'gi://Adw';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
-import type { ColorMode } from '../lib/config.js';
+import {
+  blockFor, normalizeDefault, setMonitorEntry, type ColorMode, type Config, type ConfigV2,
+} from '../lib/config.js';
+import { clearDefault, removeMonitorEntry, setDefault } from '../lib/edit.js';
 import type { Mode } from '../lib/mode.js';
 import { inheritance, resolveWithOrigin } from '../lib/origin.js';
-import { ArrangementView } from './arrangement.js';
+import { ArrangementView, NAT_W } from './arrangement.js';
 import { systemColorMode } from './colorScheme.js';
+import { DefaultRow } from './defaultRow.js';
 import { freeTypeName } from './gtype.js';
 import { newModeToggle } from './modeToggle.js';
 import { ConfigStore } from './configStore.js';
@@ -26,14 +30,16 @@ function isColorMode(v: unknown): v is ColorMode {
 }
 
 /**
- * Light/Dark mode toggle + to-scale monitor arrangement over the config file.
+ * Light/Dark mode toggle + to-scale monitor arrangement + Default Wallpaper row over the
+ * config file.
  * Property `mode` ('light' | 'dark', notify, bindable): the block being edited; initially
  * the system color-scheme. Property `show-mode-toggle` (default true): show the built-in
  * toggle; set false when the host drives `mode` (e.g. bind its own `newModeToggle(editor)`).
  * Property `config-error` (read-only string, notify): why config.json cannot be edited (it
  * has content (not 0 bytes) that cannot be read or parsed as a JSON object), else null; a
  * banner shows it and writes are refused.
- * Signal `entry-written` (colorMode, connector, file, fitMode) after each write.
+ * Signal `entry-written` (colorMode, connector, file, fitMode) after each write; connector ''
+ * is the block's default, file and fitMode '' mean the entry was removed.
  * Holds tiles and watches the config, monitors, and window focus only while realized
  * (unrealize runs on window close, before GC, so no JS vfunc runs during finalization).
  * Writable-property backing fields are `declare`d: construct-time setters run inside
@@ -71,6 +77,8 @@ export const WallpaperEditor = GObject.registerClass(
     private readonly cache = new ThumbnailCache();
     private readonly arrangement: ArrangementView;
     private readonly banner: Adw.Banner;
+    private readonly defaults: Gtk.ListBox;
+    private readonly defaultRow: DefaultRow;
     private readonly tiles = new Map<string, MonitorTile>();
     private _configError: string | null = null; // backs `config-error`; set only after construction
     private win: Gtk.Window | null = null;
@@ -96,6 +104,17 @@ export const WallpaperEditor = GObject.registerClass(
 
       this.arrangement = new ArrangementView();
       this.append(this.arrangement);
+
+      // The edited block's default, below the arrangement and as wide as it (at most NAT_W).
+      this.defaultRow = new DefaultRow(this.cache);
+      this.defaults = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list'] });
+      this.defaults.append(this.defaultRow);
+      this.append(new Adw.Clamp({
+        maximum_size: NAT_W,
+        tightening_threshold: NAT_W,
+        margin_top: 12,
+        child: this.defaults,
+      }));
     }
 
     get mode(): ColorMode {
@@ -133,6 +152,19 @@ export const WallpaperEditor = GObject.registerClass(
         if (this.win?.is_active) this.refresh();
       }) ?? 0;
       this.live = true;
+      this.defaultRow.onPick(() => {
+        const colorMode = this.mode;
+        this.chooseFile((file) => this.setDefaultEntry(colorMode, file, this.ownDefault(colorMode)?.mode ?? 'zoom'));
+      });
+      this.defaultRow.onMode((m) => {
+        const file = this.ownDefault(this.mode)?.file;
+        if (file) this.setDefaultEntry(this.mode, file, m);
+      });
+      this.defaultRow.onClear(() => {
+        const colorMode = this.mode;
+        this.apply(colorMode, '', '', '', (cfg) => clearDefault(cfg, colorMode));
+      });
+      this.defaultRow.start();
       this.store.watch(() => this.refresh());
       this.model.onChanged(() => this.rebuildAndRefresh());
       this.rebuildAndRefresh();
@@ -145,6 +177,7 @@ export const WallpaperEditor = GObject.registerClass(
       this.win = null;
       this.rootSig = 0;
       this.live = false;
+      this.defaultRow.teardown(); // its handlers and callbacks hold closures over the row and this editor
       this.dropTiles(); // tiles hold closures over this editor; drop them so both can be collected
       super.vfunc_unrealize();
     }
@@ -167,6 +200,10 @@ export const WallpaperEditor = GObject.registerClass(
           const file = this.resolved(this.mode, c)?.file;
           if (file) this.write(this.mode, c, file, m); // nothing to attach a mode to otherwise
         });
+        tile.onUseDefault((c) => {
+          const colorMode = this.mode;
+          this.apply(colorMode, c, '', '', (cfg) => removeMonitorEntry(cfg, colorMode, c));
+        });
         this.tiles.set(connector, tile);
       }
       this.refresh();
@@ -174,6 +211,11 @@ export const WallpaperEditor = GObject.registerClass(
 
     private resolved(colorMode: ColorMode, connector: string) {
       return resolveWithOrigin(this.store.read().config ?? {}, colorMode, connector)?.entry ?? null;
+    }
+
+    /** The block's own default (not a fallback), or null. */
+    private ownDefault(colorMode: ColorMode) {
+      return normalizeDefault(blockFor(this.store.read().config ?? {}, colorMode));
     }
 
     private refresh(): void {
@@ -192,11 +234,27 @@ export const WallpaperEditor = GObject.registerClass(
         tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode));
       }
       this.arrangement.setContent(this.model.geoms(), this.tiles);
+      this.defaults.set_sensitive(error === null);
+      const widest = Math.max(0, ...this.model.geoms().map((g) => g.geometry.width));
+      this.defaultRow.setEntry(normalizeDefault(blockFor(cfg, this.mode)), widest);
     }
 
     private write(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): void {
+      this.apply(colorMode, connector, file, fitMode, (cfg) => setMonitorEntry(cfg, colorMode, connector, file, fitMode));
+    }
+
+    private setDefaultEntry(colorMode: ColorMode, file: string, fitMode: Mode): void {
+      this.apply(colorMode, '', file, fitMode, (cfg) => setDefault(cfg, colorMode, file, fitMode));
+    }
+
+    /** Write `edit(config)`, then emit `entry-written` for the edited slot: `connector` ''
+     *  is the block's default; `file` and `fitMode` '' mean the entry was removed. */
+    private apply(
+      colorMode: ColorMode, connector: string, file: string, fitMode: Mode | '',
+      edit: (cfg: Config) => ConfigV2,
+    ): void {
       // Refused (nothing written) while config.json cannot be read or parsed; refresh shows why.
-      if (this.store.setMonitor(colorMode, connector, file, fitMode)) {
+      if (this.store.edit(edit)) {
         // signal_emit_by_name: @girs 5.x types emit() with the parent class's signals only.
         GObject.signal_emit_by_name(this, 'entry-written', colorMode, connector, file, fitMode);
       }

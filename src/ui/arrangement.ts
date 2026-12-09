@@ -6,7 +6,7 @@ import { freeTypeName } from './gtype.js';
 import type { MonitorTile } from './monitorTile.js';
 
 const MIN_W = 240; // narrowest arrangement
-const NAT_W = 560; // natural width; wider allocations center the arrangement at this width
+export const NAT_W = 560; // natural width; wider allocations center the arrangement at this width
 const MAX_H = 280; // height cap so a tall (portrait) arrangement stays reasonable
 
 // Height-for-width: the height follows the allocated width, and each tile is allocated

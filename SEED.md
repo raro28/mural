@@ -53,6 +53,12 @@ and Mural (writer, standalone).
   `dark` key exists, top-level `default`/`monitors` are ignored.
 - Writers write v2 only. `setMonitorEntry(cfg, mode, connector, file, fitMode)` returns
   `toV2(cfg)` with that one entry set; `toV2` copies a legacy config into both blocks.
+  Mural's other edits are in its own `src/lib/edit.ts`, outside the shared copy: the reader
+  writes nothing, so they are not part of the contract. `setDefault(cfg, mode, file,
+  fitMode)` sets `<mode>.default` to `{file, mode}`, `clearDefault(cfg, mode)` deletes it,
+  `removeMonitorEntry(cfg, mode, connector)` deletes `<mode>.monitors[connector]` (an
+  emptied `monitors` stays `{}`). Each returns `toV2(cfg)` with that one change; the other
+  block and unknown keys are kept.
 - Parsing is tolerant: invalid JSON, a non-object block, `monitors` or entry reads as unset.
 - Mural writes only when `config.json` is missing, is 0 bytes, or holds a JSON object. A 0-byte
   file is an empty config because a write replaces nothing. A file it cannot read, or that is
@@ -74,8 +80,10 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
 - **Scope:** to-scale arrangement; per-monitor wallpaper pick and fit-mode, per color mode;
   WYSIWYG thumbnail; tiles mark an inherited (fallback) entry; a tile with no image (`Not
   set`) has no fit-mode chip, since a mode needs a file to attach to. Mural edits
-  `<mode>.monitors[connector]` only; editing a block's `default` and clearing an entry are
-  not provided. Folder browse, presets, shuffle deferred.
+  `<mode>.monitors[connector]` and `<mode>.default`: a "Default Wallpaper" `Adw.ActionRow`
+  below the arrangement (GNOME 51 idiom: a row, not a tab) sets, re-fits and clears the
+  edited block's default; "Use Default" in a tile's fit-mode menu removes that tile's own
+  entry so it inherits again. Folder browse, presets, shuffle deferred.
 - **Light/Dark editing:** an `Adw.ToggleGroup` (Light/Dark) selects the edited block; it
   starts on the system `color-scheme`. A tile shows `resolveEntry` for the edited mode; when
   that is not the edited mode's own `monitors` entry, the thumbnail is dimmed and an OSD badge
@@ -110,9 +118,8 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
 
 - **Edit-then-Save** model (dirty-state + explicit commit) as an alternative to immediate write.
 - Wallpaper-folder browse, saved presets, shuffle/random.
-- Editing a block's `default`; clearing a monitor entry.
 
 ## Status
 
-2.0.0 released (light/dark config v2 + kit). It needs per-monitor-wallpaper >= 3.0.0 to paint
-the config it writes.
+2.1.0 released (light/dark config v2 + kit; Default Wallpaper row, "Use Default"). It needs
+per-monitor-wallpaper >= 3.0.0 to paint the config it writes.

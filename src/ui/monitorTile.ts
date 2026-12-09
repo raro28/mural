@@ -10,12 +10,12 @@ import type { Inheritance } from '../lib/origin.js';
 import { freeTypeName } from './gtype.js';
 import type { ThumbnailCache } from './thumbnailCache.js';
 
-const MODES: Mode[] = ['zoom', 'fill', 'fit', 'center'];
-const LABELS: Record<Mode, string> = { zoom: 'Zoom', fill: 'Fill', fit: 'Fit', center: 'Center' };
+export const MODES: Mode[] = ['zoom', 'fill', 'fit', 'center'];
+export const LABELS: Record<Mode, string> = { zoom: 'Zoom', fill: 'Fill', fit: 'Fit', center: 'Center' };
 
 // Childless leaf painter: draws the (optional) texture with a rounded clip via
 // Gtk.Snapshot. No children -> no manual size-allocate needed.
-const ThumbnailArea = GObject.registerClass(
+export const ThumbnailArea = GObject.registerClass(
   { GTypeName: freeTypeName('MuralThumbnailArea') },
   class extends Gtk.Widget {
     texture: Gdk.Texture | null = null;
@@ -79,8 +79,9 @@ const ThumbnailArea = GObject.registerClass(
   },
 );
 
-// Composite tile: thumbnail + fit-mode chip + inheritance badge. Gtk.Overlay
-// positions the overlays via halign/valign, so no manual child allocation.
+// Composite tile: thumbnail + fit-mode chip (its menu also holds "Use Default") +
+// inheritance badge. Gtk.Overlay positions the overlays via halign/valign, so no manual
+// child allocation.
 export const MonitorTile = GObject.registerClass(
   { GTypeName: freeTypeName('MuralMonitorTile') },
   class extends Gtk.Overlay {
@@ -91,8 +92,10 @@ export const MonitorTile = GObject.registerClass(
     private badge: Gtk.Label;
     private badgeBox: Gtk.Box;
     private click: Gtk.GestureClick;
+    private useDefault: Gio.SimpleAction;
     private pickCb: ((c: string) => void) | null = null;
     private modeCb: ((c: string, m: Mode) => void) | null = null;
+    private useDefaultCb: ((c: string) => void) | null = null;
 
     constructor(connector: string, label: string, cache: ThumbnailCache) {
       super();
@@ -112,8 +115,16 @@ export const MonitorTile = GObject.registerClass(
       this.area.add_controller(this.click);
 
       // Fit-mode chip (bottom-left overlay).
+      const modes = new Gio.Menu();
+      for (const m of MODES) modes.append(LABELS[m], `tile.mode::${m}`);
+      // Shown only while the action is enabled: on a tile with its own entry.
+      const useDefault = Gio.MenuItem.new('Use Default', 'tile.use-default');
+      useDefault.set_attribute_value('hidden-when', GLib.Variant.new_string('action-disabled'));
+      const entry = new Gio.Menu();
+      entry.append_item(useDefault);
       const menu = new Gio.Menu();
-      for (const m of MODES) menu.append(LABELS[m], `tile.mode::${m}`);
+      menu.append_section(null, modes);
+      menu.append_section(null, entry);
       this.chip = new Gtk.MenuButton({
         label: LABELS.zoom,
         halign: Gtk.Align.START,
@@ -142,6 +153,9 @@ export const MonitorTile = GObject.registerClass(
         if (param) this.modeCb?.(this.connector, normalizeMode(param.get_string()[0]));
       });
       group.add_action(action);
+      this.useDefault = new Gio.SimpleAction({ name: 'use-default', enabled: false });
+      this.useDefault.connect('activate', () => this.useDefaultCb?.(this.connector));
+      group.add_action(this.useDefault);
       this.insert_action_group('tile', group);
 
     }
@@ -153,6 +167,8 @@ export const MonitorTile = GObject.registerClass(
       this.chip.set_label(LABELS[mode]);
       // A fit-mode needs an image: with none resolved there is nothing to fit or to write.
       this.chip.set_visible(file !== null);
+      // Removing the entry needs one: an inherited entry belongs to another block.
+      this.useDefault.set_enabled(file !== null && inherited === null);
       this.badgeBox.set_visible(inherited !== null);
       this.badge.set_label(inherited?.badge ?? '');
       this.set_tooltip_text(inherited?.tooltip ?? null);
@@ -169,12 +185,15 @@ export const MonitorTile = GObject.registerClass(
     teardown(): void {
       this.pickCb = null;
       this.modeCb = null;
+      this.useDefaultCb = null;
       this.area.remove_controller(this.click);
       this.insert_action_group('tile', null);
     }
 
     onPick(cb: (c: string) => void): void { this.pickCb = cb; }
     onMode(cb: (c: string, m: Mode) => void): void { this.modeCb = cb; }
+    /** "Use Default": remove this monitor's own entry for the edited mode. */
+    onUseDefault(cb: (c: string) => void): void { this.useDefaultCb = cb; }
   },
 );
 export type MonitorTile = InstanceType<typeof MonitorTile>;

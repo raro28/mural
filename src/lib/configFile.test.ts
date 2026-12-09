@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { configState, monitorEntryText } from './configFile.js';
+import { configState, editedText, monitorEntryText } from './configFile.js';
+import { clearDefault, removeMonitorEntry, setDefault } from './edit.js';
 
 test('configState: no file -> empty config, writable', () => {
   assert.deepEqual(configState(null), { config: {}, error: null });
@@ -51,4 +52,20 @@ test('monitorEntryText: a 0-byte file is written as v2', () => {
 test('monitorEntryText: an unusable file refuses the write', () => {
   for (const text of ['{', '[]', 'null', ' ', '\uFEFF', '\uFEFF{}'])
     assert.equal(monitorEntryText(configState(text), 'light', 'A', '/1.jpg', 'zoom'), null, text);
+});
+
+test('editedText: the edit applied to the state config, as the file text', () => {
+  const state = configState('{ "x": 1, "light": { "default": "/l.jpg", "monitors": { "A": { "file": "/a.jpg" } } } }');
+  assert.deepEqual(JSON.parse(editedText(state, (c) => setDefault(c, 'dark', '/d.jpg', 'fit'))!),
+    { x: 1, light: { default: '/l.jpg', monitors: { A: { file: '/a.jpg' } } }, dark: { default: { file: '/d.jpg', mode: 'fit' } } });
+  assert.deepEqual(JSON.parse(editedText(state, (c) => clearDefault(c, 'light'))!),
+    { x: 1, light: { monitors: { A: { file: '/a.jpg' } } } });
+  const text = editedText(state, (c) => removeMonitorEntry(c, 'light', 'A'));
+  assert.deepEqual(JSON.parse(text!), { x: 1, light: { default: '/l.jpg', monitors: {} } });
+  assert.ok(text!.endsWith('}\n'));
+});
+
+test('editedText: an unusable file refuses the edit', () => {
+  for (const text of ['{', '[]', 'null', ' ', '\uFEFF{}'])
+    assert.equal(editedText(configState(text), (c) => setDefault(c, 'light', '/1.jpg', 'zoom')), null, text);
 });

@@ -16,7 +16,8 @@ function buildWindow(app: Adw.Application): Adw.ApplicationWindow {
     default_width: 600,
   });
 
-  const editor = new WallpaperEditor({ show_mode_toggle: false });
+  // margin_bottom: the gap the 600 px window leaves beside the arrangement (NAT_W 560).
+  const editor = new WallpaperEditor({ show_mode_toggle: false, margin_bottom: 20 });
 
   const header = new Adw.HeaderBar();
   header.set_title_widget(newModeToggle(editor));

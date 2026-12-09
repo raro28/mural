@@ -35,6 +35,11 @@ is not a shell extension. App-id `dev.muy.Mural`.
 - A dimmed monitor with a badge has no image of its own for the edited style and shows what the
   reader falls back to: `Default` (this style's default), `From Light` / `From Dark` (this
   monitor's image in the other style), `Light default` / `Dark default`, or `Not set`.
+- The **Default Wallpaper** row below the monitors holds the edited style's default, used by
+  monitors without their own picture. Click it to choose the image; once set, its fit-mode
+  dropdown and its clear button (Remove Default Wallpaper) appear.
+- **Use Default**, in the fit-mode menu of a monitor with its own picture, removes that
+  picture for the edited style, so the monitor inherits again.
 
 ## Config
 
@@ -69,8 +74,9 @@ Another GJS GTK4 program (e.g. a GNOME Shell extension's prefs) can embed Mural'
 ```ts
 import GObject from 'gi://GObject';
 import { WallpaperEditor } from 'mural';
-const editor = new WallpaperEditor();          // Light/Dark toggle + arrangement
+const editor = new WallpaperEditor();          // Light/Dark toggle + arrangement + Default Wallpaper row
 group.add(editor);                             // e.g. an Adw.PreferencesGroup
+// After every write: connector '' = the style's default; file and fit '' = the entry was removed.
 GObject.signal_connect(editor, 'entry-written', (_e, mode, connector, file, fit) => { /* ... */ });
 
 // Host-driven mode: hide the built-in toggle and bind your own.
@@ -79,7 +85,8 @@ hosted.bind_property('mode', hostToggle, 'active-name',
   GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE);
 ```
 
-Embed `WallpaperEditor`: it tears down its tiles itself when it is unrealized (window close).
+Embed `WallpaperEditor`: it tears down its tiles and its Default Wallpaper row itself when it
+is unrealized (window close).
 `ArrangementView` and `MonitorTile` are also exported, but used directly they need teardown
 before the window closes: `view.setContent([], new Map())` and `tile.teardown()` for each
 tile. Without it the tiles stay parented to the view and outlive the window.
