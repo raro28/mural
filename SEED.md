@@ -121,6 +121,5 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
 
 ## Status
 
-2.0.0 released (light/dark config v2 + kit). It needs per-monitor-wallpaper >= 3.0.0 to paint
-the config it writes. WIP: 2.1.0 (Default Wallpaper row, "Use Default") is in review on
-`feat/default-wallpaper`, not released.
+2.1.0 released (light/dark config v2 + kit; Default Wallpaper row, "Use Default"). It needs
+per-monitor-wallpaper >= 3.0.0 to paint the config it writes.
