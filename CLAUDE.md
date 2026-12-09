@@ -40,7 +40,7 @@ These rules bind your replies and any document you write or edit, equally.
   throwaway `HOME` and `XDG_RUNTIME_DIR`, taking screenshots over
   `org.gnome.Shell.Screenshot`. Screenshot and `Eval` need unsafe mode in the nested shell
   (a test-only extension that sets `global.context.unsafe_mode = true`).
-- Pure logic (`src/lib/*`: config, configFile, mode, layout, origin) is **node-testable**.
+- Pure logic (`src/lib/*`: config, configFile, edit, mode, layout, origin) is **node-testable**.
   Keep it pure and test it.
 
 ## Architecture
@@ -48,13 +48,15 @@ These rules bind your replies and any document you write or edit, equally.
 - `src/lib/` — pure, no `gi://`: `config` + `mode` (verbatim copies from
   per-monitor-wallpaper; see SEED), `origin` (resolved entry + which fallback step supplied
   it, badge text), `layout` (to-scale arrangement), `configFile` (missing vs unusable
-  `config.json`; the text to write, or a refusal).
+  `config.json`; the text to write, or a refusal), `edit` (Mural-only block edits:
+  `setDefault`, `clearDefault`, `removeMonitorEntry`; see SEED).
 - `src/ui/` — GTK units: `configStore` (tolerant RMW of `config.json`, refused while the
   file is unusable, + directory watch),
   `monitorModel` (`Gdk.Display.get_monitors()`), `thumbnailCache` (Glycin decode, Gdk
-  fallback), `monitorTile`, `arrangement`, `wallpaperEditor` (Light/Dark toggle +
-  arrangement + pick/write), `modeToggle` (`newModeToggle`), `colorScheme` (system mode),
-  `gtype` (`freeTypeName`).
+  fallback), `monitorTile` (tile; its fit-mode menu holds "Use Default"), `defaultRow`
+  (`DefaultRow`, the Default Wallpaper `Adw.ActionRow`), `arrangement`, `wallpaperEditor`
+  (Light/Dark toggle + arrangement + Default Wallpaper row + pick/write), `modeToggle`
+  (`newModeToggle`), `colorScheme` (system mode), `gtype` (`freeTypeName`).
 - `src/kit/index.ts` — the kit's public surface (below).
 - `src/mural.ts` — app entry: `Adw.Application` window around one `WallpaperEditor`
   (`show_mode_toggle: false`); `newModeToggle(editor)` is the header title widget.
@@ -79,8 +81,8 @@ external). `package.json` `exports`: `.` → `src/kit/index.ts`; `./config`, `./
 libs (no `gi://`, safe inside gnome-shell). No `prepare` script, so the git install needs no
 devDeps. Requires the Glycin typelibs (`gi://Gly`, `gi://GlyGtk4`) at runtime.
 
-Exports: everything from `lib/config`, `lib/configFile`, `lib/mode`, `lib/origin`,
-`lib/layout`; `ConfigStore`, `MonitorModel`, `ThumbnailCache`, `MonitorTile`,
+Exports: everything from `lib/config`, `lib/configFile`, `lib/edit`, `lib/mode`,
+`lib/origin`, `lib/layout`; `ConfigStore`, `MonitorModel`, `ThumbnailCache`, `MonitorTile`,
 `ArrangementView`, `WallpaperEditor` (+ `WallpaperEditorParams`), `newModeToggle`,
 `systemColorMode`, `freeTypeName`.
 
@@ -96,15 +98,29 @@ Exports: everything from `lib/config`, `lib/configFile`, `lib/mode`, `lib/origin
 - Property `config-error` (string or null, read-only, `notify::config-error`): set while
   `config.json` is not 0 bytes and cannot be read or parsed as a JSON object (a UTF-8 BOM
   makes it unparseable: the reader does not accept one). The editor then shows
-  it in an `Adw.Banner`, makes the arrangement insensitive, and writes nothing.
+  it in an `Adw.Banner`, makes the arrangement and the Default Wallpaper row insensitive,
+  and writes nothing.
+- Below the arrangement, in a `boxed-list` `Gtk.ListBox` clamped to the arrangement's width
+  (`NAT_W`), the "Default Wallpaper" row (`DefaultRow`) for `<mode>.default`: thumbnail
+  prefix (an empty backdrop when unset), fit-mode `Gtk.DropDown` and flat clear button
+  (`edit-clear-symbolic`, "Remove Default Wallpaper") suffixes, both hidden when unset.
+  Activating the row opens the tiles' file dialog and writes `{file, mode}` (the current
+  default's fit-mode, else `zoom`); the dropdown rewrites the mode; clear removes the key.
+- A tile's fit-mode menu has "Use Default" (action `tile.use-default`, `hidden-when`
+  `action-disabled`; enabled only on a tile with its own entry for the edited mode): it
+  removes `<mode>.monitors[connector]`.
 - `newModeToggle(editor?)` returns the same Light/Dark `Adw.ToggleGroup` (names `light` /
   `dark`), bound both ways to `editor.mode` when given.
-- Signal `entry-written(colorMode, connector, file, fitMode)` after each write. Connect with
+- Signal `entry-written(colorMode, connector, file, fitMode)` after each write: `connector`
+  `''` is the block's `default`; `file` and `fitMode` `''` mean the entry or default was
+  removed. Not emitted when the write is refused (`config-error`). Connect with
   `GObject.signal_connect(editor, 'entry-written', cb)`: @girs 5.x types `connect`/`emit`
   with the parent class's signals only.
-- Starts its config/monitor/focus watchers and builds its tiles on realize; on unrealize stops
-  the watchers and tears the tiles down (`MonitorTile.teardown()`: drops callbacks, click
-  gesture, action group). The file dialog's parent is the widget's root window, if any.
+- Starts its config/monitor/focus watchers, builds its tiles and connects the Default
+  Wallpaper row's handlers (`DefaultRow.start()`) on realize; on unrealize stops the
+  watchers, tears the tiles down (`MonitorTile.teardown()`: drops callbacks, click gesture,
+  action group) and the row (`DefaultRow.teardown()`: disconnects its handlers, drops
+  callbacks). The file dialog's parent is the widget's root window, if any.
 
 Embed `WallpaperEditor`; it does its own teardown. `ArrangementView` and `MonitorTile` are
 exported too, but used directly they need teardown before the window closes:
