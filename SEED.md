@@ -110,7 +110,7 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
     older readers do not read it.
 - **Name:** Mural. Repo + binary `mural`, display name "Mural".
 - **App-id / desktop / metainfo:** `dev.muy.Mural` (namespace `dev.muy.*`, domain muy.dev).
-- **Host / target:** Fedora 45, GNOME 51.1, GTK 4.24, libadwaita 1.10, gjs 1.90.
+- **Host / target:** Fedora 45, GNOME 51.2, GTK 4.24, libadwaita 1.10, gjs 1.90.
 - **Distribution:** GitHub release tarball. Flatpak possible later, not committed.
 - **Visibility:** public repo (github.com/raro28/mural).
 

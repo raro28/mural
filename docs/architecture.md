@@ -2,7 +2,6 @@
 
 File-by-file layout of `src/`.
 
-
 - `src/lib/` — pure, no `gi://`: `config` + `mode` (verbatim copies from
   per-monitor-wallpaper; see SEED), `origin` (resolved entry + which fallback step supplied
   it, badge text), `layout` (to-scale arrangement), `configFile` (missing vs unusable

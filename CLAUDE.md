@@ -70,7 +70,8 @@ Specs and plans under `docs/superpowers/` are committed. Once executed they are 
 read-only records: do not edit them to match later changes. Current truth lives in this file,
 README and the `docs/` reference files.
 
-`SEED.md` is the authoritative decisions record; keep it current with reality.
+`SEED.md` is the authoritative decisions record and follows the same rules; keep it current
+with reality.
 
 ## Working conventions
 
@@ -92,14 +93,14 @@ applyable diff, exact `ls`/`find` results), run it via `rtk proxy <cmd>`.
 ## Git
 
 - Commit or push only when explicitly asked.
-- Default branch `main`; feature work on `feat/*` branches.
+- Default branch `main`; work on `feat/*`, `fix/*`, `docs/*` or `deps/*` branches.
 - Conventional Commits with a scope: `feat(ui):`, `fix(ui):`, `feat(lib):`, `fix(config):`,
-  `feat(kit):`, `fix(kit):`, `build(deps-dev):`, `chore(packaging):`, `docs(seed):`,
+  `feat(kit):`, `fix(kit):`, `build(deps-dev):`, `chore(packaging):`, `docs(SEED):`,
   `release(vX.Y.Z):`.
 - `main` is protected: merges need the `build` check green (no bypass) and one non-self
   approval (admins may bypass the review only). Push changes through a PR, including
   `release(vX.Y.Z)` version bumps.
-- Tag `v*` on `main` after merge to ship a release (release workflow).
+- Tag `v*` on `main` after merge to ship a release (`.github/workflows/release.yml`).
 - Post-merge cleanup only for branches you created or were asked to merge: prove merged-ness
   (branch tip is an ancestor of `main`), then delete with `git branch -d` (safe), never `-D`.
 
