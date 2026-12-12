@@ -7,6 +7,20 @@ external). `package.json` `exports`: `.` → `src/kit/index.ts`; `./config`, `./
 libs (no `gi://`, safe inside gnome-shell). No `prepare` script, so the git install needs no
 devDeps. Requires the Glycin typelibs (`gi://Gly`, `gi://GlyGtk4`) at runtime.
 
+```ts
+import GObject from 'gi://GObject';
+import { WallpaperEditor } from 'mural';
+const editor = new WallpaperEditor();          // Light/Dark toggle + arrangement + Default Wallpaper row
+group.add(editor);                             // e.g. an Adw.PreferencesGroup
+// After every write: connector '' = the style's default; file and fit '' = the entry was removed.
+GObject.signal_connect(editor, 'entry-written', (_e, mode, connector, file, fit) => { /* ... */ });
+
+// Host-driven mode: hide the built-in toggle and bind your own.
+const hosted = new WallpaperEditor({ show_mode_toggle: false });
+hosted.bind_property('mode', hostToggle, 'active-name',
+  GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE);
+```
+
 Exports: everything from `lib/config`, `lib/configFile`, `lib/edit`, `lib/mode`,
 `lib/origin`, `lib/layout`; `ConfigStore`, `MonitorModel`, `ThumbnailCache`, `MonitorTile`,
 `ArrangementView`, `WallpaperEditor` (+ `WallpaperEditorParams`), `newModeToggle`,
