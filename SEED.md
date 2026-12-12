@@ -22,9 +22,9 @@ bundles from source (e.g. a GNOME Shell extension's prefs window).
 ## Why it exists — the decoupling
 
 The `per-monitor-wallpaper@ekthor` GNOME Shell extension
-(github.com/raro28/per-monitor-wallpaper) is the **reader**: it runs inside gnome-shell and
-paints each monitor its own wallpaper from the config. Painting per-monitor backgrounds is
-irreducibly shell-side, so the reader must stay a shell extension.
+([github.com/raro28/per-monitor-wallpaper](https://github.com/raro28/per-monitor-wallpaper)) is the **reader**: it
+runs inside gnome-shell and paints each monitor its own wallpaper from the config. Painting per-monitor backgrounds
+is irreducibly shell-side, so the reader must stay a shell extension.
 
 The editing GUI only needs GDK + Glycin + file I/O — nothing shell-specific. Mural is that GUI
 as an independent app: separate repo, separate version, separate package, depending only on
@@ -68,8 +68,9 @@ and Mural (writer, standalone).
   file.
 
 `src/lib/config.ts` and `src/lib/mode.ts` (+ tests) are **byte-identical copies** of
-per-monitor-wallpaper's `src/lib/{config,mode}.ts`, currently from its commit `715e3bf`.
-Change them there first, then re-copy.
+[per-monitor-wallpaper](https://github.com/raro28/per-monitor-wallpaper)'s
+[`src/lib/{config,mode}.ts`](https://github.com/raro28/per-monitor-wallpaper/tree/main/src/lib), currently from its
+commit `715e3bf`. Change them there first, then re-copy.
 
 Mural is one writer of this file among possibly several (and the user may edit it by hand), so
 writes must be **tolerant read-modify-write** — never clobber keys Mural doesn't own.
@@ -106,8 +107,9 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
   which runs `gjs -m /usr/share/mural/mural.js`).
   - Runtime needs: `gjs`, GTK 4, libadwaita, the Glycin typelibs (`Gly`, `GlyGtk4`) and
     image loaders.
-  - Mural 2.0.0 writes only the v2 shape, which per-monitor-wallpaper reads from 3.0.0 on;
-    older readers do not read it.
+  - Mural 2.0.0 writes only the v2 shape, which
+    [per-monitor-wallpaper](https://github.com/raro28/per-monitor-wallpaper) reads from 3.0.0 on; older readers do
+    not read it.
 - **Name:** Mural. Repo + binary `mural`, display name "Mural".
 - **App-id / desktop / metainfo:** `dev.muy.Mural` (namespace `dev.muy.*`, domain muy.dev).
 - **Host / target:** Fedora 45, GNOME 51.2, GTK 4.24, libadwaita 1.10, gjs 1.90.
@@ -122,4 +124,4 @@ writes must be **tolerant read-modify-write** — never clobber keys Mural doesn
 ## Status
 
 2.1.0 released (light/dark config v2 + kit; Default Wallpaper row, "Use Default"). It needs
-per-monitor-wallpaper >= 3.0.0 to paint the config it writes.
+[per-monitor-wallpaper](https://github.com/raro28/per-monitor-wallpaper) >= 3.0.0 to paint the config it writes.
