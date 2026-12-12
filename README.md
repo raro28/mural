@@ -22,6 +22,17 @@ is not a shell extension. App-id `dev.muy.Mural`.
 | `gnome-control-center` | the "Open Display Settings" button, shown only when it is installed | optional |
 | [`user-theme-sync`](https://github.com/raro28/user-theme-sync) | embeds Mural's editor (kit) in its preferences; needs no Mural app at runtime | optional |
 
+## Install
+
+From [COPR](https://copr.fedorainfracloud.org/coprs/raro28/wdm/) (Fedora 45 x86_64):
+
+```sh
+sudo dnf copr enable raro28/wdm
+sudo dnf install mural
+```
+
+To build from source, see [Build](#build).
+
 ## Using it
 
 - The **Light / Dark** toggle in the header bar selects which style you are editing. It starts
