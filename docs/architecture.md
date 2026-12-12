@@ -3,8 +3,8 @@
 File-by-file layout of `src/`.
 
 - `src/lib/` — pure, no `gi://`: `config` + `mode` (verbatim copies from
-  per-monitor-wallpaper; see SEED), `origin` (resolved entry + which fallback step supplied
-  it, badge text), `layout` (to-scale arrangement), `configFile` (missing vs unusable
+  [per-monitor-wallpaper](https://github.com/raro28/per-monitor-wallpaper); see SEED), `origin` (resolved entry +
+  which fallback step supplied it, badge text), `layout` (to-scale arrangement), `configFile` (missing vs unusable
   `config.json`; the text to write, or a refusal), `edit` (Mural-only block edits:
   `setDefault`, `clearDefault`, `removeMonitorEntry`; see SEED).
 - `src/ui/` — GTK units: `configStore` (tolerant RMW of `config.json`, refused while the

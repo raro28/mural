@@ -83,6 +83,6 @@ Embedding rules (keep them when changing `src/ui/`):
   native side). Disconnect or drop such closures on `unrealize`.
 - No `Adw.Application`, main window, or global CSS provider assumed.
 - **Consumer types:** consumers type-check these sources with their own `@girs`. Mural's
-  `@girs` devDeps match user-theme-sync's (`^5.6.0`); `npm run check` compiles
-  `test/consumer.ts` against the package entries with that consumer's compiler settings.
+  `@girs` devDeps match [user-theme-sync](https://github.com/raro28/user-theme-sync)'s (`^5.6.0`); `npm run check`
+  compiles `test/consumer.ts` against the package entries with that consumer's compiler settings.
   Custom signals go through `GObject.signal_connect` / `GObject.signal_emit_by_name`.
