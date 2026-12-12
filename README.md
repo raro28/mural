@@ -84,3 +84,7 @@ gjs -m dist/mural.js
 ```
 
 See `SEED.md` for the decisions record.
+
+## License
+
+[GPL-3.0-or-later](LICENSE)
