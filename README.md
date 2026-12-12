@@ -92,7 +92,7 @@ before the window closes: `view.setContent([], new Map())` and `tile.teardown()`
 tile. Without it the tiles stay parented to the view and outlive the window.
 
 Bundle with esbuild (`--external:gi://*`). `mural/config` and `mural/mode` expose the pure
-config logic without any `gi://` import. API and embedding rules: `CLAUDE.md` → Kit.
+config logic without any `gi://` import. API and embedding rules: [docs/kit.md](docs/kit.md).
 
 ## Build
 
