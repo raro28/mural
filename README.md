@@ -36,7 +36,7 @@ is not a shell extension. App-id `dev.muy.Mural`.
   picture for the edited style, so the monitor inherits again.
 
 Unusable config files (banner, 0-byte file, BOM) and the badges on monitors without an image of
-their own: [docs/usage.md](docs/usage.md).
+their own: "The contract" and "Decisions locked" in [SEED.md](SEED.md).
 
 ## Config
 
