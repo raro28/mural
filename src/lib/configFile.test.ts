@@ -65,6 +65,11 @@ test('editedText: the edit applied to the state config, as the file text', () =>
   assert.ok(text!.endsWith('}\n'));
 });
 
+test('editedText: an edit that returns null writes nothing', () => {
+  assert.equal(editedText(configState('{ "default": "/d.jpg" }'), () => null), null);
+  assert.equal(editedText(configState(null), () => null), null);
+});
+
 test('editedText: an unusable file refuses the edit', () => {
   for (const text of ['{', '[]', 'null', ' ', '\uFEFF{}'])
     assert.equal(editedText(configState(text), (c) => setDefault(c, 'light', '/1.jpg', 'zoom')), null, text);

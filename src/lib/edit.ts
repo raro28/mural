@@ -10,6 +10,18 @@ export function setDefault(cfg: Config, mode: ColorMode, file: string, fitMode: 
   return { ...v2, [mode]: { ...v2[mode], default: { file, mode: fitMode } } };
 }
 
+/** <mode> has a `default` key of its own (legacy input: the flat `default`). */
+export function hasDefault(cfg: Config, mode: ColorMode): boolean {
+  const block = toV2(cfg)[mode];
+  return block !== undefined && Object.hasOwn(block, 'default');
+}
+
+/** <mode>.monitors has an own `connector` key (legacy input: the flat `monitors`). */
+export function hasMonitorEntry(cfg: Config, mode: ColorMode, connector: string): boolean {
+  const mons: unknown = toV2(cfg)[mode]?.monitors;
+  return mons !== null && typeof mons === 'object' && !Array.isArray(mons) && Object.hasOwn(mons, connector);
+}
+
 /** <mode>.default removed; the block is otherwise kept. */
 export function clearDefault(cfg: Config, mode: ColorMode): ConfigV2 {
   const v2 = toV2(cfg);

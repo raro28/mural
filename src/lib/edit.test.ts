@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEntry, type Config } from './config.js';
-import { clearDefault, removeMonitorEntry, setDefault } from './edit.js';
+import { clearDefault, hasDefault, hasMonitorEntry, removeMonitorEntry, setDefault } from './edit.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -105,4 +105,25 @@ test('removeMonitorEntry: an inherited key is not an entry; a __proto__ connecto
   const kept = removeMonitorEntry(cfg, 'light', 'A') as any;
   assert.deepEqual(Object.keys(kept.light.monitors), ['__proto__']);
   assert.equal(Object.getPrototypeOf(kept.light.monitors), Object.prototype);
+});
+
+test('hasDefault: own <mode>.default only; legacy default serves both modes', () => {
+  assert.equal(hasDefault(V2, 'light'), true);
+  assert.equal(hasDefault(V2, 'dark'), true);
+  assert.equal(hasDefault(clearDefault(V2, 'dark'), 'dark'), false);
+  assert.equal(hasDefault({ light: { default: '/a.jpg' } }, 'dark'), false);
+  assert.equal(hasDefault({}, 'light'), false);
+  assert.equal(hasDefault({ light: 3 } as any, 'light'), false);
+  assert.equal(hasDefault(LEGACY, 'light'), true);
+  assert.equal(hasDefault(LEGACY, 'dark'), true);
+});
+
+test('hasMonitorEntry: own <mode>.monitors[connector] only; inherited keys are not entries', () => {
+  assert.equal(hasMonitorEntry(V2, 'light', 'HDMI-1'), true);
+  assert.equal(hasMonitorEntry(V2, 'dark', 'HDMI-1'), false);
+  assert.equal(hasMonitorEntry(removeMonitorEntry(V2, 'light', 'DP-1'), 'light', 'DP-1'), false);
+  assert.equal(hasMonitorEntry({ light: { monitors: {} } }, 'light', 'toString'), false);
+  assert.equal(hasMonitorEntry({ light: { monitors: 3 } } as any, 'light', 'A'), false);
+  assert.equal(hasMonitorEntry({}, 'light', 'A'), false);
+  assert.equal(hasMonitorEntry(LEGACY, 'dark', 'DP-1'), true);
 });
