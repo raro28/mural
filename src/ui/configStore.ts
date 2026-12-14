@@ -46,8 +46,8 @@ export class ConfigStore {
   }
 
   /** Write `edit(config)` (tolerant read-modify-write). Returns false, writing nothing, when
-   *  read() reports an error. */
-  edit(edit: (cfg: Config) => ConfigV2): boolean {
+   *  read() reports an error or `edit` returns null. */
+  edit(edit: (cfg: Config) => ConfigV2 | null): boolean {
     const text = editedText(this.read(), edit);
     if (text === null) return false;
     // replace_contents (no etag, no backup): a regular file is replaced atomically (temp file

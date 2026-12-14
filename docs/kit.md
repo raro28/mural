@@ -53,7 +53,8 @@ Exports: everything from `lib/config`, `lib/configFile`, `lib/edit`, `lib/mode`,
   `dark`), bound both ways to `editor.mode` when given.
 - Signal `entry-written(colorMode, connector, file, fitMode)` after each write: `connector`
   `''` is the block's `default`; `file` and `fitMode` `''` mean the entry or default was
-  removed. Not emitted when the write is refused (`config-error`). Connect with
+  removed. Not emitted when the write is refused (`config-error`) or when the entry or
+  default to remove is already gone from the file (nothing is written). Connect with
   `GObject.signal_connect(editor, 'entry-written', cb)`: @girs 5.x types `connect`/`emit`
   with the parent class's signals only.
 - Starts its config/monitor/focus watchers, builds its tiles and connects the Default
