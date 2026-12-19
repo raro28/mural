@@ -6,7 +6,8 @@ File-by-file layout of `src/`.
   [per-monitor-wallpaper](https://github.com/raro28/per-monitor-wallpaper); see SEED), `origin` (resolved entry +
   which fallback step supplied it, badge text), `layout` (to-scale arrangement), `configFile` (missing vs unusable
   `config.json`; the text to write, or a refusal), `edit` (Mural-only block edits:
-  `setDefault`, `clearDefault`, `removeMonitorEntry`; see SEED).
+  `setDefault`, `clearDefault`, `removeMonitorEntry`, and `hasDefault`, `hasMonitorEntry`, which the
+  editor checks before a removal; see SEED).
 - `src/ui/` — GTK units: `configStore` (tolerant RMW of `config.json`, refused while the
   file is unusable, + directory watch),
   `monitorModel` (`Gdk.Display.get_monitors()`), `thumbnailCache` (Glycin decode, Gdk

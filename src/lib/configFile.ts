@@ -29,8 +29,10 @@ export function monitorEntryText(
   return editedText(state, (cfg) => setMonitorEntry(cfg, mode, connector, file, fitMode));
 }
 
-/** The file text of `edit(config)`, or null when the state refuses writes. */
-export function editedText(state: ConfigState, edit: (cfg: Config) => ConfigV2): string | null {
+/** The file text of `edit(config)`, or null when the state refuses writes or `edit` returns
+ *  null (nothing to change). */
+export function editedText(state: ConfigState, edit: (cfg: Config) => ConfigV2 | null): string | null {
   if (state.config === null) return null;
-  return JSON.stringify(edit(state.config), null, 2) + '\n';
+  const out = edit(state.config);
+  return out === null ? null : JSON.stringify(out, null, 2) + '\n';
 }

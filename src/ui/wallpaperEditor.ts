@@ -5,7 +5,7 @@ import Gtk from 'gi://Gtk';
 import {
   blockFor, normalizeDefault, setMonitorEntry, type ColorMode, type Config, type ConfigV2,
 } from '../lib/config.js';
-import { clearDefault, removeMonitorEntry, setDefault } from '../lib/edit.js';
+import { clearDefault, hasDefault, hasMonitorEntry, removeMonitorEntry, setDefault } from '../lib/edit.js';
 import type { Mode } from '../lib/mode.js';
 import { inheritance, resolveWithOrigin } from '../lib/origin.js';
 import { ArrangementView, NAT_W } from './arrangement.js';
@@ -162,7 +162,7 @@ export const WallpaperEditor = GObject.registerClass(
       });
       this.defaultRow.onClear(() => {
         const colorMode = this.mode;
-        this.apply(colorMode, '', '', '', (cfg) => clearDefault(cfg, colorMode));
+        this.apply(colorMode, '', '', '', (cfg) => (hasDefault(cfg, colorMode) ? clearDefault(cfg, colorMode) : null));
       });
       this.defaultRow.start();
       this.store.watch(() => this.refresh());
@@ -202,7 +202,8 @@ export const WallpaperEditor = GObject.registerClass(
         });
         tile.onUseDefault((c) => {
           const colorMode = this.mode;
-          this.apply(colorMode, c, '', '', (cfg) => removeMonitorEntry(cfg, colorMode, c));
+          this.apply(colorMode, c, '', '', (cfg) => (
+            hasMonitorEntry(cfg, colorMode, c) ? removeMonitorEntry(cfg, colorMode, c) : null));
         });
         this.tiles.set(connector, tile);
       }
@@ -248,12 +249,14 @@ export const WallpaperEditor = GObject.registerClass(
     }
 
     /** Write `edit(config)`, then emit `entry-written` for the edited slot: `connector` ''
-     *  is the block's default; `file` and `fitMode` '' mean the entry was removed. */
+     *  is the block's default; `file` and `fitMode` '' mean the entry was removed. `edit`
+     *  returns null when there is nothing to change (a removal whose entry is already gone). */
     private apply(
       colorMode: ColorMode, connector: string, file: string, fitMode: Mode | '',
-      edit: (cfg: Config) => ConfigV2,
+      edit: (cfg: Config) => ConfigV2 | null,
     ): void {
-      // Refused (nothing written) while config.json cannot be read or parsed; refresh shows why.
+      // Nothing written while config.json cannot be read or parsed (refresh shows why) or when
+      // `edit` returns null.
       if (this.store.edit(edit)) {
         // signal_emit_by_name: @girs 5.x types emit() with the parent class's signals only.
         GObject.signal_emit_by_name(this, 'entry-written', colorMode, connector, file, fitMode);
