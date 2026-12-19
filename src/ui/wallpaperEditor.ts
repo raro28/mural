@@ -7,7 +7,7 @@ import {
 } from '../lib/config.js';
 import { clearDefault, hasDefault, hasMonitorEntry, removeMonitorEntry, setDefault } from '../lib/edit.js';
 import type { Mode } from '../lib/mode.js';
-import { inheritance, resolveWithOrigin } from '../lib/origin.js';
+import { inheritance, removalItem, resolveWithOrigin } from '../lib/origin.js';
 import { ArrangementView, NAT_W } from './arrangement.js';
 import { systemColorMode } from './colorScheme.js';
 import { DefaultRow } from './defaultRow.js';
@@ -232,7 +232,8 @@ export const WallpaperEditor = GObject.registerClass(
       this.arrangement.set_sensitive(error === null);
       for (const [connector, tile] of this.tiles) {
         const r = resolveWithOrigin(cfg, this.mode, connector);
-        tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode));
+        tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode),
+          removalItem(cfg, this.mode, connector));
       }
       this.arrangement.setContent(this.model.geoms(), this.tiles);
       this.defaults.set_sensitive(error === null);

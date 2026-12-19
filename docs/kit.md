@@ -46,9 +46,11 @@ Exports: everything from `lib/config`, `lib/configFile`, `lib/edit`, `lib/mode`,
   (`edit-clear-symbolic`, "Remove Default Wallpaper") suffixes, both hidden when unset.
   Activating the row opens the tiles' file dialog and writes `{file, mode}` (the current
   default's fit-mode, else `zoom`); the dropdown rewrites the mode; clear removes the key.
-- A tile's fit-mode menu has "Use Default" (action `tile.use-default`, `hidden-when`
-  `action-disabled`; enabled only on a tile with its own entry for the edited mode): it
-  removes `<mode>.monitors[connector]`.
+- A tile's fit-mode menu has "Use Default" (action `tile.use-default`) and "Inherit"
+  (action `tile.inherit`), both `hidden-when` `action-disabled`. On a tile with
+  its own entry for the edited mode, `tile.use-default` is enabled when `<mode>.default`
+  resolves, `tile.inherit` otherwise (`removalItem` in `lib/origin`); both are disabled on any
+  other tile. Either removes `<mode>.monitors[connector]`.
 - `newModeToggle(editor?)` returns the same Light/Dark `Adw.ToggleGroup` (names `light` /
   `dark`), bound both ways to `editor.mode` when given.
 - Signal `entry-written(colorMode, connector, file, fitMode)` after each write: `connector`

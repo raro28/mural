@@ -36,6 +36,17 @@ export function resolveWithOrigin(cfg: Config, mode: ColorMode, connector: strin
   return null;
 }
 
+/** The item a tile's menu offers to remove the monitor's own entry. */
+export type RemovalItem = 'use-default' | 'inherit';
+
+/** The removal item for a monitor in the edited mode: null unless it has its own entry;
+ *  'use-default' when the block's default resolves (the monitor falls back to it), else
+ *  'inherit'. */
+export function removalItem(cfg: Config, mode: ColorMode, connector: string): RemovalItem | null {
+  if (resolveWithOrigin(cfg, mode, connector)?.origin !== 'monitor') return null;
+  return normalizeDefault(blockFor(cfg, mode)) ? 'use-default' : 'inherit';
+}
+
 /** Badge + tooltip for a tile in the edited mode; null when the entry is explicit. */
 export function inheritance(origin: Origin | null, mode: ColorMode): Inheritance | null {
   const other = TITLE[mode === 'dark' ? 'light' : 'dark'];

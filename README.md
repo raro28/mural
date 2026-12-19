@@ -44,7 +44,8 @@ To build from source, see [Build](#build).
   monitors without their own picture. Click it to choose the image; once set, its fit-mode
   dropdown and its clear button (Remove Default Wallpaper) appear.
 - **Use Default**, in the fit-mode menu of a monitor with its own picture, removes that
-  picture for the edited style, so the monitor inherits again.
+  picture for the edited style, so the monitor inherits again. While the edited style has no
+  default wallpaper, the same item reads **Inherit**.
 - A monitor without its own picture for the edited style shows the inherited one dimmed, with
   a badge naming its source: `Default`, `From Light`/`From Dark`, `Light default`/`Dark
   default`, or `Not set` (no picture and no fit-mode chip).

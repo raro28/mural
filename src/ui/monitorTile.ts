@@ -6,7 +6,7 @@ import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import { normalizeMode, type Mode } from '../lib/mode.js';
-import type { Inheritance } from '../lib/origin.js';
+import type { Inheritance, RemovalItem } from '../lib/origin.js';
 import { freeTypeName } from './gtype.js';
 import type { ThumbnailCache } from './thumbnailCache.js';
 
@@ -79,9 +79,9 @@ export const ThumbnailArea = GObject.registerClass(
   },
 );
 
-// Composite tile: thumbnail + fit-mode chip (its menu also holds "Use Default") +
-// inheritance badge. Gtk.Overlay positions the overlays via halign/valign, so no manual
-// child allocation.
+// Composite tile: thumbnail + fit-mode chip (its menu also holds "Use Default" or
+// "Inherit") + inheritance badge. Gtk.Overlay positions the overlays via halign/valign, so
+// no manual child allocation.
 export const MonitorTile = GObject.registerClass(
   { GTypeName: freeTypeName('MuralMonitorTile') },
   class extends Gtk.Overlay {
@@ -93,6 +93,7 @@ export const MonitorTile = GObject.registerClass(
     private badgeBox: Gtk.Box;
     private click: Gtk.GestureClick;
     private useDefault: Gio.SimpleAction;
+    private inherit: Gio.SimpleAction;
     private pickCb: ((c: string) => void) | null = null;
     private modeCb: ((c: string, m: Mode) => void) | null = null;
     private useDefaultCb: ((c: string) => void) | null = null;
@@ -117,11 +118,15 @@ export const MonitorTile = GObject.registerClass(
       // Fit-mode chip (bottom-left overlay).
       const modes = new Gio.Menu();
       for (const m of MODES) modes.append(LABELS[m], `tile.mode::${m}`);
-      // Shown only while the action is enabled: on a tile with its own entry.
+      // Shown only while the action is enabled: on a tile with its own entry, labelled by
+      // whether the edited block has a default to fall back to.
       const useDefault = Gio.MenuItem.new('Use Default', 'tile.use-default');
       useDefault.set_attribute_value('hidden-when', GLib.Variant.new_string('action-disabled'));
+      const inherit = Gio.MenuItem.new('Inherit', 'tile.inherit');
+      inherit.set_attribute_value('hidden-when', GLib.Variant.new_string('action-disabled'));
       const entry = new Gio.Menu();
       entry.append_item(useDefault);
+      entry.append_item(inherit);
       const menu = new Gio.Menu();
       menu.append_section(null, modes);
       menu.append_section(null, entry);
@@ -156,19 +161,26 @@ export const MonitorTile = GObject.registerClass(
       this.useDefault = new Gio.SimpleAction({ name: 'use-default', enabled: false });
       this.useDefault.connect('activate', () => this.useDefaultCb?.(this.connector));
       group.add_action(this.useDefault);
+      this.inherit = new Gio.SimpleAction({ name: 'inherit', enabled: false });
+      this.inherit.connect('activate', () => this.useDefaultCb?.(this.connector));
+      group.add_action(this.inherit);
       this.insert_action_group('tile', group);
 
     }
 
-    /** Show an entry; `inherited` marks a fallback (dimmed thumbnail + badge), null = explicit. */
-    setEntry(file: string | null, mode: Mode, inherited: Inheritance | null = null): void {
+    /** Show an entry; `inherited` marks a fallback (dimmed thumbnail + badge), null = explicit.
+     *  `removal`: the menu's removal item (`removalItem`); omitted, an explicit entry offers
+     *  "Use Default". */
+    setEntry(file: string | null, mode: Mode, inherited: Inheritance | null = null, removal?: RemovalItem | null): void {
       this.area.setContent(file ? this.cache.texture(file) : null, mode);
       this.area.set_opacity(inherited ? 0.55 : 1);
       this.chip.set_label(LABELS[mode]);
       // A fit-mode needs an image: with none resolved there is nothing to fit or to write.
       this.chip.set_visible(file !== null);
       // Removing the entry needs one: an inherited entry belongs to another block.
-      this.useDefault.set_enabled(file !== null && inherited === null);
+      const item = removal === undefined ? (file !== null && inherited === null ? 'use-default' : null) : removal;
+      this.useDefault.set_enabled(item === 'use-default');
+      this.inherit.set_enabled(item === 'inherit');
       this.badgeBox.set_visible(inherited !== null);
       this.badge.set_label(inherited?.badge ?? '');
       this.set_tooltip_text(inherited?.tooltip ?? null);
@@ -192,7 +204,7 @@ export const MonitorTile = GObject.registerClass(
 
     onPick(cb: (c: string) => void): void { this.pickCb = cb; }
     onMode(cb: (c: string, m: Mode) => void): void { this.modeCb = cb; }
-    /** "Use Default": remove this monitor's own entry for the edited mode. */
+    /** "Use Default" / "Inherit": remove this monitor's own entry for the edited mode. */
     onUseDefault(cb: (c: string) => void): void { this.useDefaultCb = cb; }
   },
 );
