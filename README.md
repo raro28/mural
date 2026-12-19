@@ -45,9 +45,9 @@ To build from source, see [Build](#build).
   dropdown and its clear button (Remove Default Wallpaper) appear.
 - **Use Default**, in the fit-mode menu of a monitor with its own picture, removes that
   picture for the edited style, so the monitor inherits again.
-
-Unusable config files (banner, 0-byte file, BOM) and the badges on monitors without an image of
-their own: "The contract" and "Decisions locked" in [SEED.md](SEED.md).
+- A monitor without its own picture for the edited style shows the inherited one dimmed, with
+  a badge naming its source: `Default`, `From Light`/`From Dark`, `Light default`/`Dark
+  default`, or `Not set` (no picture and no fit-mode chip).
 
 ## Config
 
@@ -66,9 +66,13 @@ their own: "The contract" and "Decisions locked" in [SEED.md](SEED.md).
 
 - Keys under `monitors` are mutter connector names (`DP-1`, `HDMI-1`, `eDP-1`).
 - Mural writes the `light`/`dark` shape only; the first change converts a flat file by copying
-  it into both blocks.
+  it into both blocks. Keys Mural does not own are kept.
+- A missing or 0-byte file is an empty config. A file Mural cannot read, or that is not UTF-8
+  JSON holding an object (a UTF-8 BOM or whitespace only included), is left untouched: a
+  banner names the problem and editing is off until the file is fixed or removed.
 
-Fallback order and the legacy flat shape: [config contract](https://github.com/raro28/per-monitor-wallpaper/blob/main/docs/config-contract.md).
+Fit-mode meanings, the active block, fallback order, the legacy flat shape and tolerant
+parsing: [config contract](https://github.com/raro28/per-monitor-wallpaper/blob/main/docs/config-contract.md).
 
 ## Embedding (kit)
 
@@ -82,8 +86,6 @@ Another GJS GTK4 program (e.g. a GNOME Shell extension's prefs) can embed Mural'
 npm ci && npm run check && npm run lint && npm test && npm run build   # -> dist/mural.js
 gjs -m dist/mural.js
 ```
-
-See `SEED.md` for the decisions record.
 
 ## License
 
