@@ -14,7 +14,8 @@ File-by-file layout of `src/`.
   file is unusable, + directory watch),
   `monitorModel` (`Gdk.Display.get_monitors()`; `Gdk.Monitor.get_connector()` gives the mutter
   connector names), `thumbnailCache` (Glycin decode, Gdk
-  fallback), `monitorTile` (tile; its fit-mode menu holds "Use Default"), `defaultRow`
+  fallback), `monitorTile` (tile; its fit-mode menu holds "Use Default" or
+  "Inherit"), `defaultRow`
   (`DefaultRow`, the Default Wallpaper `Adw.ActionRow`), `arrangement`, `wallpaperEditor`
   (Light/Dark toggle + arrangement + Default Wallpaper row + pick/write), `modeToggle`
   (`newModeToggle`), `colorScheme` (system mode), `gtype` (`freeTypeName`).
