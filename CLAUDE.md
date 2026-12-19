@@ -10,10 +10,7 @@ as a kit (`src/kit/index.ts`) for embedding in another GJS GTK4 program.
 
 Mural is **not** a GNOME Shell extension and never runs inside gnome-shell. It is an ordinary
 GTK client: GDK for monitor geometry, Glycin/Gdk for thumbnails, plain file I/O for the config.
-It is coupled to nothing but the config **schema** (v2: `light`/`dark` blocks; see `SEED.md`).
-
-**Read `SEED.md` first** — it is the authoritative record of what Mural is, why it exists, the
-full config contract, the decisions locked, and the open design questions.
+It is coupled to nothing but the config **schema** (v2: `light`/`dark` blocks).
 
 Target host: **Fedora 45, GNOME 51.2, GTK 4.24, libadwaita 1.10, gjs 1.90** (re-derive:
 `rpm -E %fedora`, `rpm -q gnome-shell gtk4 libadwaita gjs`).
@@ -70,9 +67,6 @@ Specs and plans under `docs/superpowers/` are committed as historical records. O
 later plans, executions and audits leave them untouched unless they are relevant to the work at
 hand. Current truth lives in this file, README and the `docs/` reference files.
 
-`SEED.md` is the authoritative decisions record and follows the same rules; keep it current
-with reality.
-
 ## Working conventions
 
 - **Operator decides scope.** No "while I'm here" additions — any feature, dependency, or
@@ -84,6 +78,9 @@ with reality.
 - **Style:** terse and factual in code, comments, and commits. Match the surrounding file's
   brevity and idiom. Keep edits minimal.
 - Changing `src/ui/`: keep the embedding rules in [docs/kit.md](docs/kit.md).
+- `src/lib/config.ts`, `src/lib/mode.ts` and their tests are copies of per-monitor-wallpaper's:
+  change them there first, then re-copy byte-identical and update the commit in
+  [docs/architecture.md](docs/architecture.md).
 
 ## Environment
 
@@ -95,8 +92,7 @@ applyable diff, exact `ls`/`find` results), run it via `rtk proxy <cmd>`.
 - Commit or push only when explicitly asked.
 - Default branch `main`; work on `feat/*`, `fix/*`, `docs/*` or `deps/*` branches.
 - Conventional Commits with a scope: `feat(ui):`, `fix(ui):`, `feat(lib):`, `fix(config):`,
-  `feat(kit):`, `fix(kit):`, `build(deps-dev):`, `chore(packaging):`, `docs(SEED):`,
-  `release(vX.Y.Z):`.
+  `feat(kit):`, `fix(kit):`, `build(deps-dev):`, `chore(packaging):`, `release(vX.Y.Z):`.
 - `main` is protected: merges need the `build` check green (no bypass) and one non-self
   approval (admins may bypass the review only). Push changes through a PR, including
   `release(vX.Y.Z)` version bumps.
