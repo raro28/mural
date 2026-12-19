@@ -21,6 +21,16 @@
   <url type="bugtracker">https://github.com/raro28/mural/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.2.0" date="2026-12-18">
+      <description>
+        <p>
+          A monitor's fit-mode menu offers "Inherit" in place of "Use Default" while the edited
+          style has no default wallpaper. Removing an entry that another program already
+          removed writes nothing. Screen readers get the fit-mode controls' purpose and each
+          monitor tile's name and inheritance description.
+        </p>
+      </description>
+    </release>
     <release version="2.1.0" date="2026-12-09">
       <description>
         <p>
