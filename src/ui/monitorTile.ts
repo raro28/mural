@@ -6,7 +6,7 @@ import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import { normalizeMode, type Mode } from '../lib/mode.js';
-import type { Inheritance } from '../lib/origin.js';
+import type { Inheritance, RemovalItem } from '../lib/origin.js';
 import { freeTypeName } from './gtype.js';
 import type { ThumbnailCache } from './thumbnailCache.js';
 
@@ -169,17 +169,18 @@ export const MonitorTile = GObject.registerClass(
     }
 
     /** Show an entry; `inherited` marks a fallback (dimmed thumbnail + badge), null = explicit.
-     *  `defaultResolves`: the edited block has a usable default (labels the removal item). */
-    setEntry(file: string | null, mode: Mode, inherited: Inheritance | null = null, defaultResolves = true): void {
+     *  `removal`: the menu's removal item (`removalItem`); omitted, an explicit entry offers
+     *  "Use Default". */
+    setEntry(file: string | null, mode: Mode, inherited: Inheritance | null = null, removal?: RemovalItem | null): void {
       this.area.setContent(file ? this.cache.texture(file) : null, mode);
       this.area.set_opacity(inherited ? 0.55 : 1);
       this.chip.set_label(LABELS[mode]);
       // A fit-mode needs an image: with none resolved there is nothing to fit or to write.
       this.chip.set_visible(file !== null);
       // Removing the entry needs one: an inherited entry belongs to another block.
-      const own = file !== null && inherited === null;
-      this.useDefault.set_enabled(own && defaultResolves);
-      this.inherit.set_enabled(own && !defaultResolves);
+      const item = removal === undefined ? (file !== null && inherited === null ? 'use-default' : null) : removal;
+      this.useDefault.set_enabled(item === 'use-default');
+      this.inherit.set_enabled(item === 'inherit');
       this.badgeBox.set_visible(inherited !== null);
       this.badge.set_label(inherited?.badge ?? '');
       this.set_tooltip_text(inherited?.tooltip ?? null);

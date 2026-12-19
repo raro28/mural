@@ -7,7 +7,7 @@ import {
 } from '../lib/config.js';
 import { clearDefault, hasDefault, hasMonitorEntry, removeMonitorEntry, setDefault } from '../lib/edit.js';
 import type { Mode } from '../lib/mode.js';
-import { inheritance, resolveWithOrigin } from '../lib/origin.js';
+import { inheritance, removalItem, resolveWithOrigin } from '../lib/origin.js';
 import { ArrangementView, NAT_W } from './arrangement.js';
 import { systemColorMode } from './colorScheme.js';
 import { DefaultRow } from './defaultRow.js';
@@ -230,15 +230,15 @@ export const WallpaperEditor = GObject.registerClass(
       // An unusable file paints nothing in the reader either: tiles show it as unset.
       const cfg = config ?? {};
       this.arrangement.set_sensitive(error === null);
-      const def = normalizeDefault(blockFor(cfg, this.mode));
       for (const [connector, tile] of this.tiles) {
         const r = resolveWithOrigin(cfg, this.mode, connector);
-        tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode), def !== null);
+        tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode),
+          removalItem(cfg, this.mode, connector));
       }
       this.arrangement.setContent(this.model.geoms(), this.tiles);
       this.defaults.set_sensitive(error === null);
       const widest = Math.max(0, ...this.model.geoms().map((g) => g.geometry.width));
-      this.defaultRow.setEntry(def, widest);
+      this.defaultRow.setEntry(normalizeDefault(blockFor(cfg, this.mode)), widest);
     }
 
     private write(colorMode: ColorMode, connector: string, file: string, fitMode: Mode): void {

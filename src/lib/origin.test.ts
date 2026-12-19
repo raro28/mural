@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEntry, type Config } from './config.js';
-import { inheritance, resolveWithOrigin } from './origin.js';
+import { removeMonitorEntry } from './edit.js';
+import { inheritance, removalItem, resolveWithOrigin } from './origin.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -45,4 +46,43 @@ test('inheritance: explicit -> null; fallbacks name their source', () => {
   assert.equal(inheritance('other-default', 'dark')!.badge, 'Light default');
   assert.equal(inheritance(null, 'dark')!.badge, 'Not set');
   assert.match(inheritance('other-monitor', 'dark')!.tooltip, /Light wallpaper.*Dark wallpaper/);
+});
+
+const M = { monitors: { 'DP-1': { file: '/m.jpg', mode: 'fit' } } };
+const OM = { monitors: { 'DP-1': { file: '/night-m.jpg' } } };
+const DL = { file: '/day.jpg', mode: 'zoom' };
+const DD = { file: '/night.jpg' };
+// [config, edited mode, expected removal item for DP-1]
+const REMOVAL: [string, any, 'light' | 'dark', string | null][] = [
+  ['own default', { light: { default: DL, ...M } }, 'light', 'use-default'],
+  ['own string default', { light: { default: '/day.jpg', ...M } }, 'light', 'use-default'],
+  ['legacy default', { default: '/day.jpg', ...M }, 'dark', 'use-default'],
+  ['no defaults', { light: M }, 'light', 'inherit'],
+  ['other mode entry', { light: M, dark: OM }, 'light', 'inherit'],
+  ['other mode default', { light: M, dark: { default: DD } }, 'light', 'inherit'],
+  ['empty default', { light: { default: '', ...M }, dark: { default: DD } }, 'light', 'inherit'],
+  ['file-less default', { light: { default: { mode: 'fit' }, ...M } }, 'light', 'inherit'],
+  ['null default', { light: { default: null, ...M } }, 'light', 'inherit'],
+  ['legacy, no default', M, 'light', 'inherit'],
+  ['dark edited', { light: { default: DL }, dark: OM }, 'dark', 'inherit'],
+  ['inherited', { light: { default: DL } }, 'light', null],
+  ['from the other mode', { dark: OM }, 'light', null],
+  ['nothing resolves', {}, 'light', null],
+  ['entry without a file', { light: { default: DL, monitors: { 'DP-1': { mode: 'fit' } } } }, 'light', null],
+];
+
+test('removalItem: an own entry offers use-default when the block default resolves, else inherit', () => {
+  for (const [name, cfg, mode, want] of REMOVAL) assert.equal(removalItem(cfg, mode, 'DP-1'), want, name);
+});
+
+test('removalItem: offered iff explicit; use-default iff the removal falls back to the block default', () => {
+  for (const [name, cfg] of REMOVAL)
+    for (const mode of ['light', 'dark'] as const)
+      for (const c of ['DP-1', 'HDMI-1']) {
+        const item = removalItem(cfg, mode, c);
+        assert.equal(item !== null, resolveWithOrigin(cfg, mode, c)?.origin === 'monitor', `${name} ${mode} ${c}`);
+        if (item === null) continue;
+        const after = resolveWithOrigin(removeMonitorEntry(cfg, mode, c), mode, c)?.origin ?? null;
+        assert.equal(item === 'use-default', after === 'default', `${name} ${mode} ${c}: after ${after}`);
+      }
 });
