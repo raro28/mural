@@ -99,7 +99,8 @@ export const MonitorTile = GObject.registerClass(
     private useDefaultCb: ((c: string) => void) | null = null;
 
     constructor(connector: string, label: string, cache: ThumbnailCache) {
-      super();
+      // GROUP: GTK exports no label or description for the default GENERIC role.
+      super({ accessible_role: Gtk.AccessibleRole.GROUP });
       this.connector = connector;
       this.cache = cache;
       this.set_focusable(true);
@@ -136,6 +137,7 @@ export const MonitorTile = GObject.registerClass(
         valign: Gtk.Align.END,
       });
       this.chip.add_css_class('osd');
+      this.chip.update_property([Gtk.AccessibleProperty.DESCRIPTION], ['Fit Mode']);
       this.chip.set_menu_model(menu);
       this.add_overlay(this.chip);
 

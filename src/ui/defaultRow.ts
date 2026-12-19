@@ -45,7 +45,7 @@ export const DefaultRow = GObject.registerClass(
 
       this.fit = Gtk.DropDown.new_from_strings(MODES.map((m) => LABELS[m]));
       this.fit.set_valign(Gtk.Align.CENTER);
-      this.fit.update_property([Gtk.AccessibleProperty.LABEL], ['Fit Mode']);
+      this.fit.update_property([Gtk.AccessibleProperty.DESCRIPTION], ['Fit Mode']);
       this.add_suffix(this.fit);
 
       this.clear = new Gtk.Button({
