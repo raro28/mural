@@ -7,7 +7,7 @@ import {
 } from '../lib/config.js';
 import { clearDefault, hasDefault, hasMonitorEntry, removeMonitorEntry, setDefault } from '../lib/edit.js';
 import type { Mode } from '../lib/mode.js';
-import { inheritance, removalItem, resolveWithOrigin } from '../lib/origin.js';
+import { inheritance, modeChangeEntry, removalItem, resolveWithOrigin, type Origin } from '../lib/origin.js';
 import { ArrangementView, NAT_W } from './arrangement.js';
 import { systemColorMode } from './colorScheme.js';
 import { DefaultRow } from './defaultRow.js';
@@ -80,6 +80,7 @@ export const WallpaperEditor = GObject.registerClass(
     private readonly defaults: Gtk.ListBox;
     private readonly defaultRow: DefaultRow;
     private readonly tiles = new Map<string, MonitorTile>();
+    private readonly shown = new Map<string, Origin | null>(); // each tile's origin at the last refresh
     private _configError: string | null = null; // backs `config-error`; set only after construction
     private win: Gtk.Window | null = null;
     private rootSig = 0;
@@ -186,6 +187,7 @@ export const WallpaperEditor = GObject.registerClass(
       this.arrangement.setContent([], new Map());
       for (const tile of this.tiles.values()) tile.teardown();
       this.tiles.clear();
+      this.shown.clear();
     }
 
     private rebuildAndRefresh(): void {
@@ -197,8 +199,11 @@ export const WallpaperEditor = GObject.registerClass(
           this.chooseFile((file) => this.write(colorMode, c, file, this.resolved(colorMode, c)?.mode ?? 'zoom'));
         });
         tile.onMode((c, m) => {
-          const file = this.resolved(this.mode, c)?.file;
-          if (file) this.write(this.mode, c, file, m); // nothing to attach a mode to otherwise
+          // Rewrites only the entry the tile shows: a stale tile (its origin changed in the file
+          // since the last refresh) writes nothing and is refreshed.
+          const e = modeChangeEntry(this.store.read().config ?? {}, this.mode, c, this.shown.get(c) ?? null);
+          if (e) this.write(this.mode, c, e.file, m);
+          else this.refresh();
         });
         tile.onUseDefault((c) => {
           const colorMode = this.mode;
@@ -232,6 +237,7 @@ export const WallpaperEditor = GObject.registerClass(
       this.arrangement.set_sensitive(error === null);
       for (const [connector, tile] of this.tiles) {
         const r = resolveWithOrigin(cfg, this.mode, connector);
+        this.shown.set(connector, r?.origin ?? null);
         tile.setEntry(r?.entry.file ?? null, r?.entry.mode ?? 'zoom', inheritance(r?.origin ?? null, this.mode),
           removalItem(cfg, this.mode, connector));
       }
