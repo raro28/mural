@@ -47,6 +47,13 @@ export function removalItem(cfg: Config, mode: ColorMode, connector: string): Re
   return normalizeDefault(blockFor(cfg, mode)) ? 'use-default' : 'inherit';
 }
 
+/** The entry a tile's fit-mode change rewrites: the monitor's resolved entry when its origin
+ *  is still `shown`, the origin the tile displays; else null (the tile is stale). */
+export function modeChangeEntry(cfg: Config, mode: ColorMode, connector: string, shown: Origin | null): Entry | null {
+  const r = resolveWithOrigin(cfg, mode, connector);
+  return r !== null && r.origin === shown ? r.entry : null;
+}
+
 /** Badge + tooltip for a tile in the edited mode; null when the entry is explicit. */
 export function inheritance(origin: Origin | null, mode: ColorMode): Inheritance | null {
   const other = TITLE[mode === 'dark' ? 'light' : 'dark'];

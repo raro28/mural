@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEntry, type Config } from './config.js';
 import { removeMonitorEntry } from './edit.js';
-import { inheritance, removalItem, resolveWithOrigin } from './origin.js';
+import { inheritance, modeChangeEntry, removalItem, resolveWithOrigin } from './origin.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -85,4 +85,19 @@ test('removalItem: offered iff explicit; use-default iff the removal falls back 
         const after = resolveWithOrigin(removeMonitorEntry(cfg, mode, c), mode, c)?.origin ?? null;
         assert.equal(item === 'use-default', after === 'default', `${name} ${mode} ${c}: after ${after}`);
       }
+});
+
+test('modeChangeEntry: the resolved entry while its origin is the one shown, else null', () => {
+  const explicit = { light: { default: DL, ...M } };
+  assert.deepEqual(modeChangeEntry(explicit, 'light', 'DP-1', 'monitor'), { file: '/m.jpg', mode: 'fit' });
+  assert.deepEqual(modeChangeEntry({ light: { default: DL } }, 'light', 'DP-1', 'default'), DL);
+  assert.deepEqual(modeChangeEntry({ dark: OM }, 'light', 'DP-1', 'other-monitor'), { file: '/night-m.jpg', mode: 'zoom' });
+  // An explicit tile whose entry was removed externally: the fallback is not written.
+  assert.equal(modeChangeEntry({ light: { default: DL } }, 'light', 'DP-1', 'monitor'), null);
+  assert.equal(modeChangeEntry({ dark: OM }, 'light', 'DP-1', 'monitor'), null);
+  assert.equal(modeChangeEntry({}, 'light', 'DP-1', 'monitor'), null);
+  // An inherited tile that gained an own entry externally.
+  assert.equal(modeChangeEntry(explicit, 'light', 'DP-1', 'default'), null);
+  // A tile that showed nothing never writes.
+  assert.equal(modeChangeEntry(explicit, 'light', 'DP-1', null), null);
 });
